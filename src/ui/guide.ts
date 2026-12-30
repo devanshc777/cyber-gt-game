@@ -129,7 +129,7 @@ export function attackerVerdict(r: RoundResult, after: GameState): Verdict {
   if (r.stopped) return { stamp: 'STOPPED', tone: 'good', text: `${d} is the lock for ${a}.` };
   const gain = [
     r.entered ? 'you are inside' : '', r.filesDelta ? `you took ${plural(r.filesDelta, 'file')}` : '', r.intelDelta ? `you gained ${r.intelDelta} intel` : '',
-    r.drained ? `they lost ${r.drained} budget` : '', id === 'A9' && after.backdoor ? 'the next hunt will find it instead of you' : '',
+    r.drained ? `they lost ${r.drained} budget` : '', id === 'A9' && after.backdoor ? 'from next round, a hunt will find it instead of you' : '',
   ].filter(Boolean).join(' and ');
   if (r.hunt === 'backdoor-burned') return { stamp: 'CLOSE', tone: 'hit', text: `They hunted and found your backdoor instead of you. It is gone, but ${gain || 'you are still inside'}.` };
   if (r.stopped === null) return { stamp: 'HIDDEN', tone: 'quiet', text: r.hunt && r.phaseBefore === 'inside' ? 'They hunted and walked right past you.' : `You kept still. They played ${d}.` };
@@ -138,7 +138,7 @@ export function attackerVerdict(r: RoundResult, after: GameState): Verdict {
 }
 
 /** The same round from the defender's chair, using only what the defender saw. */
-export function defenderVerdict(r: RoundResult, fits: string[]): Verdict {
+export function defenderVerdict(r: RoundResult, fits: string[], emptied = false): Verdict {
   const d = nameOf(r.defense), a = nameOf(r.attack);
   if (r.hunt === 'evicted') return { stamp: 'THROWN OUT', tone: 'good', text: `You caught them inside, in the middle of ${a}. They are back on the street.` };
   if (r.stopped) return { stamp: 'STOPPED', tone: 'good', text: `${a} ran into ${d}.` };
@@ -149,8 +149,8 @@ export function defenderVerdict(r: RoundResult, fits: string[]): Verdict {
   }
   if (r.drained) return { stamp: 'FLOODED', tone: 'hit', text: `A DoS Flood cost you ${r.drained} budget. They are on the street.` };
   const hunt = r.hunt ? 'Your hunt found nothing: they are outside, or lying low. ' : '';
-  if (r.filesDelta) return { stamp: `${plural(r.filesDelta, 'FILE').toUpperCase()} GONE`, tone: 'hit', text: `${hunt}${fits.length === 1 ? `That was ${nameOf(fits[0]!)}. ` : ''}They are inside.` };
-  if (r.traceDelta <= 0) return { stamp: 'QUIET', tone: 'quiet', text: r.hunt ? 'Your hunt found nothing, and there is no new trace: they are lying low.' : 'No new trace: they are lying low.' };
+  if (r.filesDelta) return { stamp: `${plural(r.filesDelta, 'FILE').toUpperCase()} GONE`, tone: 'hit', text: `${hunt}${fits.length === 1 ? `That was ${nameOf(fits[0]!)}${fits[0] === 'A8' && r.filesDelta > 2 && !emptied ? `: 2 files, and ${r.filesDelta - 2} more for what they know about your network` : ''}. ` : ''}They are inside.` };
+  if (r.traceDelta <= 0) return { stamp: 'QUIET', tone: 'quiet', text: r.hunt ? 'Your hunt found nothing, and nobody left a trace: they are lying low.' : r.traceDelta < 0 ? 'The trail is cooling: they are lying low.' : 'No new trace: they are lying low.' };
   if (fits.length === 1) {
     const inside = arena.attackers.find((x) => x.id === fits[0])!;
     return { stamp: 'WORKED IT OUT', tone: inside.enter ? 'hit' : 'quiet', text: `${hunt}You did not see it, but only ${nameOf(fits[0]!)} fits a trace of +${r.traceDelta} here${inside.enter ? ': they are inside now' : ''}.` };
@@ -166,12 +166,12 @@ export function preview(role: Role, id: string, s: GameState, st: Settings): str
     const what = d.kind === 'lock' ? `Stops ${stops(id).map(nameOf).join(' and ')}, nothing else.`
       : d.kind === 'watch' ? 'Stops nothing. You see the move and where they are.'
         : d.kind === 'hunt' ? 'Only works if they are inside and moving.' : 'Stops nothing.';
-    return `<b>${d.name}.</b> ${what} Budget next round: ${left}.`;
+    return `<b>If you pick ${d.name}:</b> ${what[0]!.toLowerCase()}${what.slice(1)} Budget next round: ${left}.`;
   }
   const a = arena.attackers.find((x) => x.id === id)!;
-  if (id === arena.layLow) return `<b>Lay Low.</b> Trace ${s.trace} &rarr; ${Math.max(0, s.trace + a.trace)}. Nothing can stop it.`;
+  if (id === arena.layLow) return `<b>If you pick Lay Low:</b> trace ${s.trace} &rarr; ${Math.max(0, s.trace + a.trace)}. Nothing can stop it.`;
   const t = (n: number) => `${Math.min(st.trace, s.trace + n)}${s.trace + n >= st.trace ? ' (caught)' : ''}`;
   const files = filesTaken(a, s.intel);
-  const stop = [...(a.lock ? [nameOf(a.lock)] : []), ...(s.phase === 'inside' ? [`${nameOf(arena.hunt)}${s.backdoor ? ' (finds your backdoor first)' : ''}`] : [])].join(' or ');
-  return `<b>${a.name}.</b> Works: ${files ? `files ${s.files} &rarr; ${Math.min(st.files, s.files + files)}, ` : ''}trace ${s.trace} &rarr; ${t(a.trace)}. Stopped by ${stop}: trace ${t(a.trace + arena.stoppedTrace)}. Monitored: ${t(a.trace + arena.watchedTrace)}.`;
+  const stop = [...(a.lock ? [nameOf(a.lock)] : []), ...(s.phase === 'inside' && !s.backdoor ? [nameOf(arena.hunt)] : [])].join(' or ');
+  return `<b>If you pick ${a.name}:</b> works: ${files ? `files ${s.files} &rarr; ${Math.min(st.files, s.files + files)}, ` : ''}trace ${s.trace} &rarr; ${t(a.trace)}. ${stop ? `Stopped by ${stop}: trace ${t(a.trace + arena.stoppedTrace)}. ` : ''}${s.backdoor ? 'A hunt burns your backdoor, not you. ' : ''}Monitored: ${t(a.trace + arena.watchedTrace)}.`;
 }

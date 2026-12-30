@@ -24,8 +24,8 @@ const SOON = [
 ];
 const LEVELS: Level[] = ['easy', 'normal', 'hard', 'learned'];
 export const LEVEL_SETUP: Record<Level, { settings: Difficulty; cpu: CpuKind }> = {
-  easy: { settings: 'easy', cpu: 'easy' },
-  normal: { settings: 'normal', cpu: 'greedy' },
+  easy: { settings: 'easy', cpu: 'random' },
+  normal: { settings: 'normal', cpu: 'half' },
   hard: { settings: 'hard', cpu: 'nash' },
   learned: { settings: 'normal', cpu: 'trained' },
 };
@@ -33,14 +33,14 @@ export const LEVEL_SETUP: Record<Level, { settings: Difficulty; cpu: CpuKind }> 
 const DIFF_TEXT: Record<Role, Record<Level, string>> = {
   attacker: {
     easy: 'Room for 14 trace. The defender guesses at random.',
-    normal: 'Room for 12 trace. The defender learns what you repeat.',
+    normal: 'Room for 12 trace. The defender often counters what you repeat.',
     hard: 'Room for 10 trace. The defender plays the equilibrium: no habit to exploit.',
     learned: 'Normal rules. The defender taught itself by playing itself.',
   },
   defender: {
-    easy: 'Start with 4 budget. The attacker is careless.',
-    normal: 'Start with 2 budget. The attacker learns what you repeat.',
-    hard: 'Start with 1 budget. The attacker plays the equilibrium: no habit to exploit.',
+    easy: 'Start with 4 budget. The attacker guesses at random.',
+    normal: 'Start with 4 budget. The attacker often counters what you repeat.',
+    hard: 'Start with 2 budget. The attacker plays the equilibrium: no habit to exploit.',
     learned: 'Normal rules. The attacker taught itself by playing itself.',
   },
 };
@@ -137,9 +137,7 @@ export function menu(root: HTMLElement, onStart: (s: MatchSetup) => void, onAnal
     ready();
     $('start').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
-  // Attacker Easy faces a defender that picks at random: a newcomer can win it (his call 2026-10-30, SPEC-CHANGES).
-  const cpuFor = (r: Role, l: Level): CpuKind => (r === 'attacker' && l === 'easy' ? 'random' : LEVEL_SETUP[l].cpu);
-  $('start').addEventListener('click', () => onStart({ role: pick.role!, difficulty: LEVEL_SETUP[pick.difficulty!].settings, cpu: cpuFor(pick.role!, pick.difficulty!), label: pick.difficulty!.toUpperCase() }));
+  $('start').addEventListener('click', () => onStart({ role: pick.role!, difficulty: LEVEL_SETUP[pick.difficulty!].settings, cpu: LEVEL_SETUP[pick.difficulty!].cpu, label: pick.difficulty!.toUpperCase() }));
   $('to-analysis').addEventListener('click', onAnalysis);
   $('back').addEventListener('click', onBack);
 }

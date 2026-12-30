@@ -1,62 +1,42 @@
-"""Stage-game oracle: pure NE, dominance and the minimax LP for each phase matrix (spec s4).
+"""Stage-game oracle: re-solves rounds dumped by the TS solver with scipy and checks they agree to 1e-6.
 
 Run: uv run --with numpy --with scipy python -I tools/stage_check.py
-The TS solver (src/engine/lp.ts) must agree with these numbers to 1e-6.
+Checks the value, and that each TS mix really guarantees that value (mixes need not be unique).
 """
+import json
+import pathlib
+import subprocess
+import sys
+
 import numpy as np
 from scipy.optimize import linprog
 
-D = ["IDS", "WAF", "RateLim", "Encrypt", "Firewall", "Training", "Hunt", "Idle"]
-COST = np.array([2, 2, 1, 2, 1, 2, 2, 0], float)
-KAPPA = 3  # spec s8: one budget point burned is worth 3 damage to the attacker
-
-GAMES = {
-    "v1 (original brief, 7x8)": (
-        ["Scan", "Sniff", "Brute", "SQLi", "DoS", "Phish", "LayLow"],
-        [[-2, 1, 1, 1, -2, 2, -1, 2], [1, 3, 3, -3, 1, 3, 0, 4], [-3, 3, -4, 3, 0, 4, 1, 5],
-         [2, -5, 6, 6, 3, 6, 2, 8], [1, 3, -2, 4, -2, 4, 2, 5], [2, 5, 5, 5, 5, -4, 4, 6], [0] * 8],
-    ),
-    "v2 Outside (6x8)": (
-        ["Scan", "Brute", "SQLi", "DoS", "Phish", "LayLow"],
-        [[-2, 1, 1, 1, -2, 2, -1, 2], [-3, 3, -4, 3, 0, 4, 1, 5], [2, -5, 6, 6, 3, 6, 2, 8],
-         [1, 3, -2, 4, -2, 4, 2, 5], [2, 5, 5, 5, 5, -4, 4, 6], [0] * 8],
-    ),
-    "v2 Inside (4x8)": (
-        ["Sniff", "Exfil", "Persist", "LayLow"],
-        [[1, 3, 3, -3, 1, 3, 0, 4], [2, 5, 5, 2, 2, 5, -3, 6], [1, 1, 1, 1, 1, 1, -2, 1], [0] * 8],
-    ),
-}
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOL = 1e-6
 
 
-def solve_row(M):  # maximize v s.t. x^T M >= v, sum x = 1
+def solve_row(M):  # maximise v s.t. x^T M >= v, sum x = 1
     m, n = M.shape
     c = np.r_[np.zeros(m), -1]
     r = linprog(c, A_ub=np.c_[-M.T, np.ones(n)], b_ub=np.zeros(n),
                 A_eq=[np.r_[np.ones(m), 0]], b_eq=[1], bounds=[(0, None)] * m + [(None, None)])
+    assert r.success, r.message
     return r.x[:m], r.x[m]
 
 
-def report(name, A, M):
-    m, n = M.shape
-    pure = [(A[i], D[j]) for i in range(m) for j in range(n)
+dump = subprocess.run(["node", "node_modules/vite-node/dist/cli.mjs", "tools/stage_dump.ts"],
+                      cwd=ROOT, capture_output=True, text=True, check=True).stdout
+failed = False
+for s in json.loads(dump):
+    M = np.array(s["M"], float)
+    x, y = np.array(s["row"]), np.array(s["col"])
+    _, v = solve_row(M)
+    pure = [(s["rows"][i], s["cols"][j]) for i in range(M.shape[0]) for j in range(M.shape[1])
             if M[i, j] == M[:, j].max() and M[i, j] == M[i, :].min()]
-    rows = [(A[i], "by", A[k]) for i in range(m) for k in range(m)
-            if k != i and np.all(M[k] >= M[i]) and np.any(M[k] > M[i])]
-    cols = [(D[j], "by", D[k]) for j in range(n) for k in range(n)
-            if k != j and np.all(M[:, k] <= M[:, j]) and np.any(M[:, k] < M[:, j])]
-    x, v = solve_row(M)
-    y, _ = solve_row(-M.T)
-    print(f"\n== {name}")
-    print("pure NE:", pure)
-    print("dominated attacker rows:", rows)
-    print("dominated defender cols:", cols)
-    print("value (attacker) =", round(v, 4))
-    print("attacker mix:", {A[i]: round(x[i], 4) for i in range(m) if x[i] > 1e-6})
-    print("defender mix:", {D[j]: round(y[j], 4) for j in range(n) if y[j] > 1e-6})
-
-
-for name, (A, P) in GAMES.items():
-    P = np.array(P, float)
-    report(name, A, P)
-    if name.startswith("v2"):
-        report(name + f" + kappa x cost (kappa={KAPPA})", A, P + KAPPA * COST)
+    gaps = [abs(v - s["value"]), v - (x @ M).min(), (M @ y).max() - v, abs(x.sum() - 1), abs(y.sum() - 1)]
+    ok = max(gaps) < TOL
+    failed |= not ok
+    print(f"{'ok  ' if ok else 'FAIL'} {s['name']}: scipy {v:.8f}, TS {s['value']:.8f}, worst gap {max(gaps):.1e}, pure equilibria {len(pure)}")
+    print("     attacker", {a: round(float(p), 4) for a, p in zip(s["rows"], x) if p > 1e-6})
+    print("     defender", {d: round(float(q), 4) for d, q in zip(s["cols"], y) if q > 1e-6})
+sys.exit(1 if failed else 0)

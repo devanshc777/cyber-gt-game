@@ -26,15 +26,15 @@ describe('spec s4: one lock per attack', () => {
 
 describe('spec s4: what each move does', () => {
   it('the three ways in each bring something different', () => {
-    expect(play(at({}), 'A6', 'D8').state).toMatchObject({ phase: 'inside', files: 0, intel: 0, trace: 1 });
+    expect(play(at({}), 'A6', 'D8').state).toMatchObject({ phase: 'inside', files: 0, intel: 1, trace: 1 });
     expect(play(at({}), 'A4', 'D8').state).toMatchObject({ phase: 'inside', files: 1, intel: 0, trace: 2 });
-    expect(play(at({}), 'A3', 'D8').state).toMatchObject({ phase: 'inside', files: 0, intel: 1, trace: 3 });
+    expect(play(at({}), 'A3', 'D8').state).toMatchObject({ phase: 'inside', files: 0, intel: 2, trace: 3 });
   });
   it('scan and sniff raise intel up to the cap, and intel adds files to a steal', () => {
-    expect(play(at({}), 'A1', 'D8').state.intel).toBe(2);
-    expect(play(inside({ intel: 2 }), 'A2', 'D8').state.intel).toBe(2);
-    expect(play(inside(), 'A8', 'D8').state.files).toBe(3);
-    expect(play(inside({ intel: 2 }), 'A8', 'D8').state.files).toBe(5);
+    expect(play(at({}), 'A1', 'D8').state.intel).toBe(3);
+    expect(play(inside({ intel: 3 }), 'A2', 'D8').state.intel).toBe(3);
+    expect(play(inside(), 'A8', 'D8').state.files).toBe(2);
+    expect(play(inside({ intel: 3 }), 'A8', 'D8').state.files).toBe(5);
   });
   it('a flood drains what the defender has left after paying', () => {
     expect(play(at({ budget: 4 }), 'A5', 'D1')).toMatchObject({ state: { budget: 2 }, result: { drained: 2, attackSeen: true } });
@@ -54,8 +54,11 @@ describe('spec s5: the hunt', () => {
   });
   it('finds the backdoor instead of you: it burns and the move goes through', () => {
     const { state, result } = play(inside({ backdoor: true }), 'A8', 'D7');
-    expect(state).toMatchObject({ phase: 'inside', backdoor: false, files: 3, trace: 2 });
+    expect(state).toMatchObject({ phase: 'inside', backdoor: false, files: 2, trace: 2 });
     expect(result).toMatchObject({ hunt: 'backdoor-burned', stopped: false, attackSeen: false });
+  });
+  it('a backdoor played while an old one burns plants a new one', () => {
+    expect(play(inside({ backdoor: true }), 'A9', 'D7')).toMatchObject({ state: { phase: 'inside', backdoor: true }, result: { hunt: 'backdoor-burned' } });
   });
   it('planting during a hunt still gets you thrown out', () => {
     expect(play(inside(), 'A9', 'D7').state).toMatchObject({ phase: 'outside', backdoor: false });
@@ -80,7 +83,7 @@ describe('spec s5: trace, budget and the end', () => {
     expect(() => play(at({}), 'A8', 'D8')).toThrow();
   });
   it('ends on files, trace or dawn, and files beat trace', () => {
-    expect(play(inside({ files: 6, trace: 11 }), 'A8', 'D8').state).toMatchObject({ winner: 'attacker', reason: 'stolen' });
+    expect(play(inside({ files: 7, trace: 11 }), 'A8', 'D8').state).toMatchObject({ winner: 'attacker', reason: 'stolen' });
     expect(play(at({ trace: 11 }), 'A6', 'D8').state).toMatchObject({ winner: 'defender', reason: 'caught' });
     expect(play(at({ round: 12 }), 'A7', 'D8').state).toMatchObject({ winner: 'defender', reason: 'timeout' });
   });

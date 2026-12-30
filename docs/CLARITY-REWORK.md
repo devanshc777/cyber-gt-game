@@ -34,20 +34,30 @@ should be in the *opponent*. A player who loses to dice learns nothing; a player
 |---|---|---|
 | Remove both dice rolls | Show the odds instead | Showing "54%" explains the roll, not the outcome. Without it the reveal explains everything. |
 | One lock per attack | Keep partial blocks | It teaches the real pairing (phishing and training, SQL injection and a web firewall) and can be remembered. |
-| Files (9) and trace (12) as countable pips | 0-100 bars | A pip can be pointed at. Three clean steals win. |
+| Files (9) and trace (12) as countable pips | 0-100 bars | A pip can be pointed at. A steal takes 2 files plus your intel, so knowing more is taking more. |
 | Trace is public | Keep it hidden from the defender | It is the defender's own evidence, and it gives them something to deduce from. |
 | Attacker sees the defence after each round | "Blocked, you do not know by what" | You know what stopped you when you hit it. Without it no lesson can be drawn from a loss. |
 | Defender sees what it stops | Only under IDS | A lock that stops something logs it. |
 | Budget 2, +1 a round, max 4 | 20 for the match | The save-or-spend choice repeats every round and never runs out. |
-| A hunt finds the backdoor instead of you, and your move goes through | Backdoor only prevents eviction | The old version cost a round and rarely paid: 0-1% use. Now about 9%. |
+| A hunt finds the backdoor instead of you, and your move goes through | Backdoor only prevents eviction | The old version cost a round and rarely paid: 0-1% use. Now about 10%. |
 | DoS drains budget | DoS adds damage | A flood does not steal files. It wears the defender out, which is what it is for. |
 | 12 rounds, midnight to 6 AM | 20 numbered rounds | Shorter, and the clock says who time is helping. |
 
 Not taken: banking stolen files by leaving the network, and splitting "inside" into several rooms. Both add state before
 the basic loop is proven.
 
-**Numbers** were tuned with an exact solver (`tools/balance.ts`), not by feel. The first draft was provably broken:
-Encryption cost the same as one round's income, so always encrypting could not be beaten.
+**Numbers** were tuned with an exact solver (`tools/balance.ts`), not by feel. What it and the playtests caught:
+- The first draft was provably broken: Encryption cost the same as one round's income, so always encrypting could not
+  be beaten.
+- Phishing was never the best door, because its only advantage was silence. Each entry now also hands over a different
+  prize: a staff login (1 intel), a file, or an admin login (2 intel).
+- Normal was harder than Hard for a newcomer: a CPU that always answers your habits punishes more than one playing the
+  equilibrium. Normal now answers them half the time.
+
+**Cold playtest of the new version** (a reader with no rules knowledge, both sides on Normal): understood how to get in
+before round 1, being thrown out from the briefing, and could explain every trace number. Their leftovers, all fixed:
+Backdoor timing was not stated, steal sizes were not explained to the defender, no warning when one more steal ends it,
+a success burst that looked like being hit, and an inside screen a few pixels too tall.
 
 ## 4. What was borrowed, and where it stops
 - Invisible Inc: a short, stepped alarm whose steps mean something, not a long meter with dice.

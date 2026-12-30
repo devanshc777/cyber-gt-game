@@ -7,7 +7,8 @@ import { solved, type Solved } from './solve';
 import type { Rng } from './rng';
 import trainedPolicy from './trained-policy.json';
 
-export type CpuKind = 'random' | 'easy' | 'greedy' | 'nash' | 'trained';
+/** half: random half the time, greedy the other half. */
+export type CpuKind = 'random' | 'half' | 'greedy' | 'nash' | 'trained';
 
 /** Learned average strategies per state bucket (written by tools/train.ts). */
 export interface Policy {

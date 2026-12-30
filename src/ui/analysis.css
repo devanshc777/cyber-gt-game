@@ -1,0 +1,19 @@
+/* analysis page only */
+.an .stack { grid-template-columns: minmax(0, 1fr); }
+.an .grid2 > * { min-width: 0; }
+.an .lead { font-weight: 600; margin: 0 0 10px; max-width: 70ch; }
+.an .theory { margin: 12px 0 0; padding-top: 8px; border-top: 1px dotted var(--ink-2); font-size: 12px; color: var(--ink-2); max-width: 80ch; }
+.an p { max-width: 80ch; }
+.an-scroll { overflow-x: auto; }
+.an-pick { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 12px; }
+.an-pick label { display: flex; align-items: center; gap: 6px; font-family: var(--display); font-size: 12px; }
+.an-pick select { font: 13px var(--mono); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); padding: 3px 6px; min-height: 32px; }
+.an table { margin: 8px 0; max-width: 640px; }
+.an-small { max-width: 380px; }
+.an-swipe { display: none; }
+@media (max-width: 560px) {
+  .an-scroll > svg { min-width: 470px; }
+  /* the charts shrink to fit a phone, so their labels start bigger */
+  .an svg.chart .ax, .an svg.chart .val { font-size: 13px; }
+  .an-swipe { display: block; }
+}

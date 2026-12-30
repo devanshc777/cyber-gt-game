@@ -1,6 +1,6 @@
 import { website as arena } from '../engine/arenas/website';
 import { affordable, attackerOptions, filesTaken, newGame, resolveRound } from '../engine/engine';
-import { attackerView, defenderRound, defenderView, hiddenStage, insideBelief, makeAttackerCpu, makeDefenderCpu, type CpuKind } from '../engine/cpu';
+import { attackerView, belief, defenderRound, defenderView, hiddenStage, insideBelief, makeAttackerCpu, makeDefenderCpu, type CpuKind } from '../engine/cpu';
 import { makeRng } from '../engine/rng';
 import type { Difficulty, GameState, Role, RoundResult } from '../engine/types';
 import { DOES, clock, nameOf } from './copy';
@@ -62,7 +62,7 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
   function renderRace(files = state.files, trace = state.trace) {
     const mine = role === 'attacker';
     $('race').innerHTML = `
-      <div class="track files"><div class="k"><b>FILES STOLEN</b> ${help('FILES')}<span>${files} &middot; ${mine ? 'you win' : 'they win'} at ${st.files}</span></div>${pips(st.files, files, 'files')}</div>
+      <div class="track files"><div class="k"><b>FILES STOLEN</b> ${help('FILES')}${!mine && !state.winner && danger() ? '<span class="danger">one more steal could finish it</span>' : `<span>${files} &middot; ${mine ? 'you win' : 'they win'} at ${st.files}</span>`}</div>${pips(st.files, files, 'files')}</div>
       <div class="track trace"><div class="k"><b>TRACE</b> ${help('TRACE')}<span>${trace} &middot; ${mine ? 'caught' : 'you catch them'} at ${st.trace}</span></div>${pips(st.trace, trace, 'trace')}</div>
       <div class="track small"><div class="k"><b>${mine ? 'THEIR BUDGET' : 'BUDGET'}</b> ${help('BUDGET')}</div>${pips(arena.budgetMax, state.budget, 'coin')}</div>
       ${mine ? `<div class="track small"><div class="k"><b>INTEL</b> ${help('INTEL')}</div>${pips(arena.intelMax, state.intel, 'intel')}</div>` : ''}`;
@@ -86,6 +86,14 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     }
   }
 
+  /** The defender's version of "wins if it works": said only when one more steal could end the night. */
+  function danger(): boolean {
+    const hs = belief(arena, st, defenderView(state, history)).filter((h) => h.phase === 'inside' && h.p > 0.01);
+    const steal = arena.attackers.find((a) => a.intelBonus)!;
+    const worst = Math.max(0, ...hs.map((h) => filesTaken(steal, h.intel)));
+    return worst > 0 && state.files + worst >= st.files;
+  }
+
   function renderActions() {
     const mine = role === 'attacker';
     const ids = mine ? attackerOptions(arena, state.phase) : arena.defenders.map((d) => d.id);
@@ -96,7 +104,7 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
       if (mine) {
         const a = arena.attackers.find((x) => x.id === id)!;
         const files = filesTaken(a, state.intel);
-        const locks = [...(a.lock ? [a.lock] : []), ...(state.phase === 'inside' && id !== arena.layLow ? [arena.hunt] : [])];
+        const locks = [...(a.lock ? [a.lock] : []), ...(state.phase === 'inside' && !state.backdoor && id !== arena.layLow ? [arena.hunt] : [])];
         if (a.trace > 0 && state.trace + a.trace >= st.trace && state.files + files < st.files) flag = 'FILLS YOUR TRACE';
         else if (files && state.files + files >= st.files) flag = 'WINS IF IT WORKS';
         else if (a.trace > 0 && state.trace + a.trace + arena.stoppedTrace >= st.trace) flag = 'CAUGHT IF STOPPED';
@@ -111,7 +119,7 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     }).join('');
     $('hint').innerHTML = mine
       ? state.phase === 'inside' ? '<b>You are inside.</b> Empty the vault, and watch for a hunt.' : '<b>You are outside.</b> Pick a door they have not locked.'
-      : '<b>Pick one.</b> What will they try next?';
+      : danger() ? '<b>Pick one.</b> Only Encryption or a Threat Hunt stops a steal.' : '<b>Pick one.</b> What will they try next?';
   }
 
   // Hovering or focusing a card previews it: words in the hint line, pips on the trace, the guarded spot in the scene.
@@ -163,12 +171,13 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     const from: Look = role === 'defender' && seen ? { ...lookBefore, place: r.phaseBefore } : lookBefore;
 
     const candidates = role === 'defender' && !seen ? fits(before, r) : [];
-    const v = role === 'attacker' ? attackerVerdict(r, after) : defenderVerdict(r, candidates);
-    const side = (who: string, id: string | null) => `<div class="card-flip ${who === 'YOU' ? 'you' : 'them'}"><small>${who}</small>${id ? `${img(id)}<b>${nameOf(id)}</b>` : '<span class="unseen">?</span><b>Not seen</b>'}</div>`;
+    const v = role === 'attacker' ? attackerVerdict(r, after) : defenderVerdict(r, candidates, after.files >= st.files);
+    const cost = arena.defenders.find((x) => x.id === d)!.cost;
+    const side = (who: string, id: string | null) => `<div class="card-flip ${who === 'YOU' ? 'you' : 'them'}"><small>${who}${id === d ? ` &middot; ${cost ? `${cost} budget` : 'free'}` : ''}</small>${id ? `${img(id)}<b>${nameOf(id)}</b>` : '<span class="unseen">?</span><b>Not seen</b>'}</div>`;
     const parts = seen ? causes(r) : r.traceDelta ? [{ n: r.traceDelta, why: r.traceDelta > 0 ? 'unseen move' : 'trail cooled' }] : [];
     $('reveal').className = `reveal ${v.tone}`;
     $('reveal').innerHTML = `${side('YOU', mine)}${side('THEM', role === 'attacker' ? d : seen ? a : null)}
-      <div class="verdict"><h3>${v.stamp}</h3><p>${v.text}${v.text.endsWith(':') ? ` <span class="fits">${candidates.map((x) => `<span>${img(x)}${nameOf(x)}</span>`).join('')}</span>` : ''}</p></div>
+      <div class="verdict"><h3>${v.tone === 'quiet' ? '' : `<i>${(v.tone === 'hit') === (role === 'attacker') ? '&#10003;' : '&#10007;'}</i> `}${v.stamp}</h3><p>${v.text}${v.text.endsWith(':') ? ` <span class="fits">${candidates.map((x) => `<span>${img(x)}${nameOf(x)}</span>`).join('')}</span>` : ''}</p></div>
       <div class="causes">${parts.map((p) => `<span class="cause"><b>${p.n > 0 ? '+' : ''}${p.n}</b> ${p.why}</span>`).join('')}${parts.length ? '<small>TRACE</small>' : ''}</div>`;
     // on a phone the cards are below the fold: go back up to where it happens
     if ($('race').getBoundingClientRect().top < 0) $('race').scrollIntoView({ behavior: 'smooth' });

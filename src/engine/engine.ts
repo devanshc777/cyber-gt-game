@@ -57,11 +57,12 @@ export function resolveRound(
   // 2. If not, the move does what its card says.
   let { phase, files, intel, backdoor } = state;
   let drained = 0;
+  if (found) backdoor = false;
   if (stopped === false) {
     if (a.enter) phase = 'inside';
     files = Math.min(settings.files, files + filesTaken(a, intel));
     intel = Math.min(arena.intelMax, intel + (a.intel ?? 0));
-    if (a.backdoor && !found) backdoor = true;
+    if (a.backdoor) backdoor = true;
     drained = Math.min(a.drain ?? 0, state.budget - d.cost);
   }
 
@@ -70,7 +71,6 @@ export function resolveRound(
   if (d.kind === 'hunt') {
     hunt = evicted ? 'evicted' : found ? 'backdoor-burned' : 'nothing-found';
     if (evicted) phase = 'outside';
-    if (found) backdoor = false;
   }
 
   // 4. Trace: printed on the card, +1 if stopped, +1 if watched. Hiding cools it.

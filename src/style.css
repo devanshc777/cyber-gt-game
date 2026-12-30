@@ -173,8 +173,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; letter-sp
 .pips i.new { animation: tick 0.3s ease-out; }
 .pips i.ghost { background: repeating-linear-gradient(45deg, var(--ink) 0 2px, transparent 2px 5px); animation: blink 0.9s steps(1) infinite; }
 .pips i.fade { opacity: 0.35; }
-.pips.trace i:nth-last-child(-n+3) { border-style: dashed; border-color: var(--alert); }
-.pips.trace i.on:nth-last-child(-n+3) { background: var(--alert); border-style: solid; }
 @keyframes tick { 0% { transform: translateY(-9px) scale(1.4); background: var(--alert); } }
 
 .scene-wrap { background: #0d0e0d; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--shadow); overflow: hidden; }
@@ -222,6 +220,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; letter-sp
 .cause.in { opacity: 1; background: var(--net-soft); animation: pop 0.2s ease-out; }
 
 .hint { margin: 0; min-height: 21px; }
+.track .k .danger { background: #b23c1b; color: #fff; padding: 0 6px; }
+.verdict h3 i { font: 700 18px var(--mono); }
 
 /* move cards: what it does, what it costs, what stops it. Nothing else. */
 .actions { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 8px; }
@@ -233,7 +233,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; letter-sp
 .act .num { font-weight: 600; font-size: 12.5px; }
 .act .num.files { color: #b23c1b; }
 .act .stops { font-size: 11.5px; line-height: 1.35; color: var(--ink-2); border-top: 1px dotted var(--ink-2); padding-top: 3px; align-self: stretch; }
-.act .stops span { display: block; color: var(--ink); font-weight: 600; }
+.act .stops span { display: inline-block; margin-right: 8px; color: var(--ink); font-weight: 600; }
 .act .stops img { width: 18px; height: 18px; object-fit: contain; vertical-align: -4px; margin-right: 3px; }
 .act .flag { position: absolute; left: -2px; right: -2px; top: -10px; font: 400 10px var(--display); background: var(--alert); color: #fff; text-align: center; padding: 1px 2px; }
 .act:hover:not(:disabled), .act:focus-visible { transform: translateY(-4px); box-shadow: 4px 7px 0 var(--shadow); background: var(--net-soft); outline: none; }
@@ -271,7 +271,6 @@ details.win:not([open]) > summary { border-bottom: none; }
 .flow img[src*='thief'], .flow img[src*='guard'] { background: none; padding: 0; width: 110px; height: 110px; }
 .flow i { font: 400 24px var(--display); color: var(--net-soft); }
 .flow .pips i { width: 30px; height: 26px; flex: none; border-color: var(--paper); background: none; }
-.flow .pips.trace i { border-style: solid; border-color: var(--paper); }
 .flow .pips i.on { background: var(--net); }
 .flow .pips.trace i.ghost { background: var(--alert); }
 .flow.pairrow span { display: flex; align-items: center; gap: 6px; }

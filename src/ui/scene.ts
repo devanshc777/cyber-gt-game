@@ -198,8 +198,7 @@ export class Scene {
       this.thief.style.opacity = '0';
       await this.wait(220);
       this.thief.style.opacity = '1';
-      this.burst(HATCH, 690, 90);
-      await this.walk(HATCH, HALL, 300);
+      await this.walk(HATCH, HALL, 360);
     } else if (a === 'A8') {
       await this.walk(HALL, VAULT, 260);
       this.pose('thief-work');

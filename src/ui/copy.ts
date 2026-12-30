@@ -7,14 +7,14 @@ export const SUBTITLE = 'a game-theory security duel';
 
 /** What a move does if nothing stops it. A few words: the card has no room for more, and neither has the player. */
 export const DOES: Record<string, string> = {
-  A6: 'Get inside, quietly',
+  A6: 'Get inside quietly, +1 intel',
   A4: 'Get inside and grab 1 file',
-  A3: 'Get inside and gain 1 intel',
-  A1: 'Gain 2 intel: bigger steals later',
+  A3: 'Get inside with an admin login, +2 intel',
+  A1: 'Learn the layout, +3 intel',
   A5: 'Drain 2 of their budget',
   A8: 'Steal files',
-  A2: 'Gain 1 intel: bigger steals later',
-  A9: 'The next hunt finds this, not you',
+  A2: 'Listen in, +2 intel',
+  A9: 'From next round, a hunt finds this, not you',
   A7: 'Hunts miss you',
   D6: 'Staff ignore the bait',
   D2: 'The web form is locked down',
@@ -48,9 +48,9 @@ export const REAL: Record<string, string> = {
 /** What each meter means, shown when the player taps its "?". */
 export const HELP: Record<string, string> = {
   CLOCK: 'Twelve half-hour rounds, midnight to 6 AM. If the attacker has not finished by dawn, the defender wins.',
-  FILES: 'Files stolen so far. The attacker wins at 9. A clean steal takes 3, plus 1 for each intel.',
+  FILES: 'Files stolen so far. The attacker wins at 9. A clean steal takes 2, plus 1 for each intel.',
   TRACE: 'Evidence against the attacker. Every move adds the number on its card, +1 if it was stopped, +2 if Monitoring was on. When it is full, the attacker is caught. Lay Low takes 3 off.',
-  INTEL: 'What the attacker knows about the network, up to 2. Each point adds 1 file to every steal.',
+  INTEL: 'What the attacker knows about the network, up to 3. Each point adds 1 file to every steal.',
   BUDGET: 'Spent on defences. The defender earns 1 every round and can hold 4.',
   INSIDE: 'How likely it is that the attacker is inside, worked out from what you have seen: how the trace moved, whether files left, what your hunts found.',
 };
@@ -62,7 +62,7 @@ export const BRIEFING: Record<'attacker' | 'defender', Slide[]> = {
     { kind: 'goal', title: 'Steal 9 files before dawn', lines: ['You have twelve rounds, midnight to 6 AM.', 'Get through one of three doors. Then empty the vault.'] },
     { kind: 'locks', title: 'Every attack has one lock', lines: ['You both choose in secret. If they chose your lock, you are stopped. If not, it works.', 'There is no luck. The only unknown is them.'] },
     { kind: 'trace', title: 'Every move leaves a trace', lines: ['The cost is on the card. +1 if you are stopped, +2 if they are monitoring.', 'Trace full: caught. Lay Low takes 3 off.'] },
-    { kind: 'inside', title: 'Inside, they can hunt you', lines: ['A Threat Hunt throws you out if you are moving.', 'It misses you if you Lay Low, and it finds a Backdoor instead of you.'] },
+    { kind: 'inside', title: 'Inside, they can hunt you', lines: ['A Threat Hunt throws you out if you are moving.', 'It misses you if you Lay Low. If you planted a Backdoor in an earlier round, it finds that instead.'] },
   ],
   defender: [
     { kind: 'goal', title: 'Keep the vault until dawn', lines: ['Twelve rounds, midnight to 6 AM. Lose 9 files and it is over.', 'Hold out, or fill the trace meter and catch them.'] },
@@ -77,7 +77,7 @@ export const END_TEXT = {
   attacker: {
     stolen: { head: 'THE VAULT IS EMPTY', why: 'You got all 9 files out.', next: 'Try a harder level, or sit on the other side of the desk.' },
     caught: { head: 'CAUGHT', why: 'Your trace filled up.', next: 'Lay Low before you are close to the limit, and leave room for +1 if you are stopped.' },
-    timeout: { head: 'DAWN', why: 'The sun came up before you had 9 files.', next: 'Get in by 1 AM. A steal with 2 intel takes 5 files, so two of them nearly win it.' },
+    timeout: { head: 'DAWN', why: 'The sun came up before you had 9 files.', next: 'Get in by 1 AM, and learn before you steal: with 3 intel, two steals are enough.' },
   },
   defender: {
     stolen: { head: 'THE VAULT IS EMPTY', why: 'They got all 9 files out.', next: 'When files leave, they are inside. Encryption stops the next steal; a hunt throws them out.' },

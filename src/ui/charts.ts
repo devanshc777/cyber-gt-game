@@ -39,7 +39,7 @@ export function heatmap(opts: {
 
 /** Horizontal bars, one series. */
 export function hbars(items: { label: string; value: number; tip?: string }[], opts: { max: number; color: string; unit?: string; labelW?: number }): string {
-  const lw = opts.labelW ?? 130, bw = 260, bh = 18, gap = 6;
+  const lw = opts.labelW ?? 140, bw = 260, bh = 18, gap = 6;
   const h = items.length * (bh + gap) + 4;
   let s = `<svg viewBox="0 0 ${lw + bw + 56} ${h}" class="chart" role="img">`;
   items.forEach((it, i) => {
@@ -91,7 +91,7 @@ export function histogram(counts: number[], color: string, from = 1): string {
   data.forEach((c, i) => {
     const bh = (c / max) * (base - top);
     s += `<g data-tip="${from + i} rounds: ${c} games"><rect x="${26 + i * bw}" y="${top}" width="${bw - 2}" height="${base - top}" fill="transparent"/><rect x="${26 + i * bw}" y="${base - bh}" width="${bw - 2}" height="${bh}" rx="2" fill="${color}"/></g>`;
-    if ((from + i) % 5 === 0 || i === 0) s += `<text x="${26 + i * bw + bw / 2}" y="${base + 16}" text-anchor="middle" class="ax">${from + i}</text>`;
+    if ((from + i) % 3 === 0 || i === 0) s += `<text x="${26 + i * bw + bw / 2}" y="${base + 16}" text-anchor="middle" class="ax">${from + i}</text>`;
   });
   return s + `<line x1="24" x2="${w}" y1="${base}" y2="${base}" class="axis"/></svg>`;
 }
