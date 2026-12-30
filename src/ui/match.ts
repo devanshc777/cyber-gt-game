@@ -165,7 +165,7 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     const candidates = role === 'defender' && !seen ? fits(before, r) : [];
     const v = role === 'attacker' ? attackerVerdict(r, after) : defenderVerdict(r, candidates);
     const side = (who: string, id: string | null) => `<div class="card-flip ${who === 'YOU' ? 'you' : 'them'}"><small>${who}</small>${id ? `${img(id)}<b>${nameOf(id)}</b>` : '<span class="unseen">?</span><b>Not seen</b>'}</div>`;
-    const parts = seen ? causes(r) : r.traceDelta ? [{ n: r.traceDelta, why: 'unseen move' }] : [];
+    const parts = seen ? causes(r) : r.traceDelta ? [{ n: r.traceDelta, why: r.traceDelta > 0 ? 'unseen move' : 'trail cooled' }] : [];
     $('reveal').className = `reveal ${v.tone}`;
     $('reveal').innerHTML = `${side('YOU', mine)}${side('THEM', role === 'attacker' ? d : seen ? a : null)}
       <div class="verdict"><h3>${v.stamp}</h3><p>${v.text}${v.text.endsWith(':') ? ` <span class="fits">${candidates.map((x) => `<span>${img(x)}${nameOf(x)}</span>`).join('')}</span>` : ''}</p></div>

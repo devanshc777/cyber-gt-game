@@ -190,7 +190,7 @@ export function endScreen(root: HTMLElement, e: MatchEnd, again: () => void, toM
       <div class="end-head"><h1>${text.head}</h1><span class="tag ${won ? 'net' : 'alert'}">${won ? 'YOU WIN' : 'YOU LOSE'}</span></div>
       <p class="end-why"><b>${text.why}</b></p>
       <p>${night.text}</p>
-      <p class="end-next"><b>Next time:</b> ${text.next}</p>
+      <p class="end-next"><b>Next time:</b> ${won && e.setup.difficulty === 'hard' ? 'That was the hardest opponent there is. Try the other side.' : text.next}</p>
       <div class="menu-foot"><button class="btn primary" id="again">PLAY AGAIN</button><button class="btn" id="menu">MENU</button><button class="btn" id="an">ANALYSIS</button></div>
     </div></div>
     <p class="step-label" style="margin-top:20px">THE WHOLE NIGHT, NOTHING HIDDEN</p>

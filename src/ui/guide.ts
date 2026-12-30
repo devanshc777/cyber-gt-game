@@ -150,7 +150,7 @@ export function defenderVerdict(r: RoundResult, fits: string[]): Verdict {
   if (r.drained) return { stamp: 'FLOODED', tone: 'hit', text: `A DoS Flood cost you ${r.drained} budget. They are on the street.` };
   const hunt = r.hunt ? 'Your hunt found nothing: they are outside, or lying low. ' : '';
   if (r.filesDelta) return { stamp: `${plural(r.filesDelta, 'FILE').toUpperCase()} GONE`, tone: 'hit', text: `${hunt}${fits.length === 1 ? `That was ${nameOf(fits[0]!)}. ` : ''}They are inside.` };
-  if (r.traceDelta <= 0) return { stamp: 'QUIET', tone: 'quiet', text: `${hunt}No new trace: they are lying low.` };
+  if (r.traceDelta <= 0) return { stamp: 'QUIET', tone: 'quiet', text: r.hunt ? 'Your hunt found nothing, and there is no new trace: they are lying low.' : 'No new trace: they are lying low.' };
   if (fits.length === 1) {
     const inside = arena.attackers.find((x) => x.id === fits[0])!;
     return { stamp: 'WORKED IT OUT', tone: inside.enter ? 'hit' : 'quiet', text: `${hunt}You did not see it, but only ${nameOf(fits[0]!)} fits a trace of +${r.traceDelta} here${inside.enter ? ': they are inside now' : ''}.` };
