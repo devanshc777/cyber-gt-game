@@ -3,16 +3,16 @@
 Attacker vs Defender: a simultaneous-move, repeated security game in the browser, with a game-theory analysis page.
 Course project for CSE3145 Game Theory.
 
-Status: rules **v3** (no dice, one lock per attack, 12 rounds) on branch `clarity-rework`. The live site still runs v2,
-which is tag `v2-kill-chain`. Why v3: [docs/CLARITY-REWORK.md](docs/CLARITY-REWORK.md).
+Status: **live**, rules **v3** (no dice, one lock per attack, 12 rounds), branch `clarity-rework`. The version before it is
+tag `v2-kill-chain`. Why v3: [docs/CLARITY-REWORK.md](docs/CLARITY-REWORK.md).
 
 - Live: https://cyber-gt-game.devanshchowdhary03.workers.dev
 - Deploy: `npm run deploy` (Cloudflare Workers static assets, `wrangler.jsonc`)
 - Report support: figures in [report/FIGURES.md](report/FIGURES.md), numbers in [report/NUMBERS.md](report/NUMBERS.md) (`npm run numbers`)
 
 - Play: `npm run dev`, then open the printed URL
-- Re-run simulations: `npm run sim -- --seed 1 --games 10000`
-- Retrain the Learned tier: `npx vite-node tools/train.ts 20000 1`
+- Re-run simulations: `npm run sim -- --seed 1`
+- Retrain the Learned tier: `npx vite-node tools/train.ts`
 
 - Tests: `npm test`
 - Balance after any rules change: `npx vite-node tools/balance.ts 250` (try a number first: `... quick trace=11 D7.cost=3`)

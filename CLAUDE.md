@@ -49,7 +49,7 @@ Course project (CSE3145 Game Theory) and an extensible attack/defense game. Owne
   showed where you were. v3: no dice, one lock per attack, countable files and trace, both sides told what they would
   really know. `solve.ts` solves the visible game exactly in under a second; CPUs, balance and the end screen's win
   line all read it. UI rebuilt on one screen around a generated scene (`art/raw/c1-scene.png`, `c2-sprites.png`,
-  cut by `art/sprites.py`). Waiting on his review of the rules, numbers and wording; not deployed.
+  cut by `art/sprites.py`). He played it ("its lovely") and had it pushed and deployed the same day.
 - 2026-10-30: M0. Repo scaffolded, his spec saved verbatim, stage game solved (no PSNE; IDS 75% in defender
   minimax, 4 attacker actions unused in the one-shot game), roadmap + art options written. Waiting on his decisions
   (ROADMAP open list) before M1.

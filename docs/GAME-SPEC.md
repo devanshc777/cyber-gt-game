@@ -113,8 +113,8 @@ Nash over 80%; a sensible newcomer wins more on Easy than Normal, and more on No
 
 Measured 2026-12-30 (`npm run sim`, 4,000 games per pairing; full tables in `report/NUMBERS.md`):
 - Nash v Nash: attacker 48%, caught 9%, held to dawn 43%; 10.2 rounds, 1.9 break-ins and 1.0 evictions a match.
-- Exact value with everything visible: 49%. Hiding is worth about 0.3 points to this attacker, which never plays to
-  exploit being unseen. That is a limit of the CPU, not proof that hiding is worthless.
+- Exact value with everything visible: 49%. With the attacker hidden it is 49.0% (0.6 points of error), so hiding makes
+  no measurable difference to this attacker, which never plays to exploit being unseen. That is a limit of the CPU, not proof that hiding is worthless.
 - Every move is used. Port Scan is the rarest (0.9% of rounds), then Web Firewall (2.1%).
 - Best fixed attack against Nash 49% ("scan first"); best fixed defence holds it to 70% ("train, hunt if inside").
 - Newcomers (`tools/playtest.ts`): sensible attacker 96 / 49 / 23% on Easy / Normal / Hard; careful defender

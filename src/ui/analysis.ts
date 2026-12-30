@@ -233,7 +233,7 @@ export async function analysis(root: HTMLElement, back: () => void) {
         <p class="theory">In theory terms: the value function, found by backward induction over every position.</p>`)}
 
       ${win('05_what_hiding_is_worth', `
-        <p class="lead">The defender not knowing where you are is worth about ${gap} points to the attacker here.</p>
+        <p class="lead">${Math.abs(gap) <= Number(error(sim.hiding.games)) ? 'Between two Hard CPUs, hiding makes no measurable difference: the gap is smaller than the error of the simulation.' : `The defender not knowing where you are is worth about ${gap} points to the attacker here.`}</p>
         ${hbars([
           { label: 'all visible', value: one(sim.visible.attackerWin) },
           { label: 'attacker hidden', value: one(sim.hiding.attackerWin) },
