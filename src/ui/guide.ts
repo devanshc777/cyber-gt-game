@@ -4,6 +4,7 @@ import { website as arena } from '../engine/arenas/website';
 import { attackerOptions, filesTaken } from '../engine/engine';
 import type { GameState, Role, RoundResult, Settings, TracePart } from '../engine/types';
 import { BRIEFING, HELP, REAL, nameOf, type Slide } from './copy';
+import { TIPS, proof } from './coach';
 import { art } from './scene';
 
 const lockOf = (a: string) => arena.attackers.find((x) => x.id === a)!.lock;
@@ -34,7 +35,7 @@ function slideArt(kind: Slide['kind'], role: Role): string {
 }
 
 /** Full-screen, one idea per slide; Enter or click moves on, Esc skips. */
-export function briefing(root: HTMLElement, role: Role, done: () => void, back: () => void) {
+export function briefing(root: HTMLElement, role: Role, done: () => void, back: () => void, last = 'START THE NIGHT') {
   const slides = BRIEFING[role];
   let i = 0;
   root.innerHTML = `<div class="brief"><div class="brief-card" id="card"></div>
@@ -50,7 +51,7 @@ export function briefing(root: HTMLElement, role: Role, done: () => void, back: 
     void card.offsetWidth;
     card.classList.add('in');
     root.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k <= i));
-    next.textContent = i === slides.length - 1 ? 'START THE NIGHT' : 'NEXT';
+    next.textContent = i === slides.length - 1 ? last : 'NEXT';
   };
   const finish = () => { removeEventListener('keydown', key); done(); };
   const leave = () => { removeEventListener('keydown', key); back(); };
@@ -74,21 +75,42 @@ export function briefing(root: HTMLElement, role: Role, done: () => void, back: 
   show();
 }
 
-/** All the rules on one sheet, over the match. */
-export function rulesSheet(st: Settings) {
-  const d = document.createElement('dialog');
-  d.className = 'sheet win';
-  d.innerHTML = `<div class="bar"><span>how_to_play.txt</span><button class="btn" autofocus>CLOSE</button></div><div class="body">
-    <ol class="rules">
+const tipList = (role: Role) => `<ul class="coach">${TIPS[role].map((t) => `<li><b>${t.title}</b><span>${t.text}</span><small>${proof(role, t.habit)}</small></li>`).join('')}</ul>`;
+
+function rulesBody(st: Settings): string {
+  return `<ol class="rules">
       <li><b>Both sides choose in secret,</b> then both moves happen. There is no luck: the two moves decide everything.</li>
       <li><b>The attacker wins</b> with ${st.files} files. <b>The defender wins</b> when trace reaches ${st.trace}, or at 6 AM.</li>
       <li><b>Every attack has one lock.</b> If the defender chose it, the attack is stopped.</li>
       <li><b>Trace</b> is the number on the card, +${arena.stoppedTrace} if stopped, +${arena.watchedTrace} if monitored. Lay Low takes 3 off.</li>
       <li><b>The attacker sees</b> each defence after the round. <b>The defender sees</b> only what it stops, watches or is flooded by.</li>
     </ol>
-    ${lockTable()}
-    <p class="step-label">WHAT THESE ARE IN REAL LIFE</p>
-    <dl class="real">${Object.entries(REAL).map(([id, t]) => `<div>${ico(id)}<dt>${nameOf(id)}</dt><dd>${t}</dd></div>`).join('')}</dl>
+    ${lockTable()}`;
+}
+const realLife = () => `<dl class="real">${Object.entries(REAL).map(([id, t]) => `<div>${ico(id)}<dt>${nameOf(id)}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
+
+/** How to play, off the main menu: the rules, tips for each side, and what the moves are in real life. */
+export function howToPlay(root: HTMLElement, brief: (role: Role) => void, play: () => void, back: () => void) {
+  root.innerHTML = `<div class="setup"><button class="link back" id="back">&lsaquo; BACK</button>
+    <div class="win"><div class="bar"><span>how_to_play.txt</span></div><div class="body">
+    <p class="step-label">THE RULES, ALL FIVE</p>${rulesBody(arena.settings.attacker.normal)}
+    <div class="menu-foot" style="margin:0 0 20px"><button class="btn" data-brief="attacker">60-SECOND INTRO: ATTACKER</button><button class="btn" data-brief="defender">60-SECOND INTRO: DEFENDER</button></div>
+    <div class="grid2"><div><p class="step-label">TIPS FOR THE ATTACKER</p>${tipList('attacker')}</div><div><p class="step-label">TIPS FOR THE DEFENDER</p>${tipList('defender')}</div></div>
+    <p class="step-label" style="margin-top:20px">WHAT THESE ARE IN REAL LIFE</p>${realLife()}
+    <button class="btn primary" id="play">PLAY</button></div></div></div>`;
+  root.querySelectorAll<HTMLElement>('[data-brief]').forEach((b) => b.addEventListener('click', () => brief(b.dataset.brief as Role)));
+  root.querySelector('#play')!.addEventListener('click', play);
+  root.querySelector('#back')!.addEventListener('click', back);
+}
+
+/** All the rules on one sheet, over the match. */
+export function rulesSheet(st: Settings, role: Role) {
+  const d = document.createElement('dialog');
+  d.className = 'sheet win';
+  d.innerHTML = `<div class="bar"><span>how_to_play.txt</span><button class="btn" autofocus>CLOSE</button></div><div class="body">
+    ${rulesBody(st)}
+    <p class="step-label">TIPS</p>${tipList(role)}
+    <p class="step-label" style="margin-top:16px">WHAT THESE ARE IN REAL LIFE</p>${realLife()}
     <button class="btn primary">BACK TO THE GAME</button></div>`;
   document.body.append(d);
   d.addEventListener('close', () => d.remove());

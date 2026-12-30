@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 
 // Dev only: the analysis page's figure export POSTs each PNG here and it lands in report/figures/.
 export default defineConfig({
+  build: { rollupOptions: { input: ['index.html', 'analysis.html'] } },
   plugins: [{
     name: 'save-figures',
     apply: 'serve',

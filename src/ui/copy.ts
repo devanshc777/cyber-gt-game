@@ -3,7 +3,9 @@
 import { website as arena } from '../engine/arenas/website';
 
 export const TITLE = 'ATTACKER // DEFENDER';
-export const SUBTITLE = 'a game-theory security duel';
+export const SUBTITLE = 'One thief. One guard. One night.';
+
+export const LEVEL_NAME = { easy: 'Easy', normal: 'Normal', hard: 'Hard', learned: 'Self-taught' } as const;
 
 /** What a move does if nothing stops it. A few words: the card has no room for more, and neither has the player. */
 export const DOES: Record<string, string> = {
@@ -82,7 +84,7 @@ export const END_TEXT = {
   defender: {
     stolen: { head: 'THE VAULT IS EMPTY', why: 'They got all 9 files out.', next: 'When files leave, they are inside. Encryption stops the next steal; a hunt throws them out.' },
     caught: { head: 'CAUGHT', why: 'The trace filled up and you had them.', next: 'Try a harder level, or see how it feels from the street.' },
-    timeout: { head: 'DAWN', why: 'You held the vault until 6 AM.', next: 'Try a harder level: less budget, and an attacker that plays the equilibrium.' },
+    timeout: { head: 'DAWN', why: 'You held the vault until 6 AM.', next: 'Try a harder level: less budget, and a thief with no habits to catch.' },
   },
 } as const;
 

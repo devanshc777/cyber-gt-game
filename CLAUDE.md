@@ -1,14 +1,14 @@
 # cyber-gt-game: conventions for Claude
 
-Course project (CSE3145 Game Theory) and an extensible attack/defense game. Owner: Devansh.
+A browser game for a general player. It began as the CSE3145 Game Theory project, which is finished. Owner: Devansh.
 
 ## Sources of truth, in this order. Re-read before acting.
 1. `docs/GAME-SPEC.md`: the rules. **Before any engine change, re-read the section you are touching.**
    Never change a rule silently: propose it, get his OK, log it in `docs/SPEC-CHANGES.md`, then edit the spec.
 2. `docs/CLARITY-REWORK.md`: what was unclear in v2, the design principles, every v3 decision and what was rejected.
    `docs/SPEC-REVIEW.md`, `docs/RUBRIC-REVIEW.md`, `docs/GAME-SPEC-v1.md` and `-v2.md` are history: never build from them.
-3. `PRD.md`: product scope. MVP = website arena only.
-4. `docs/ROADMAP.md`: milestones M0-M8 and the open decisions list.
+3. `PRD.md`: who it is for now and what they must never see (theory). `docs/ROADMAP.md`: what is next (two players).
+4. `docs/INSIGHTS.md`: which habits help, from `tools/insights.ts`. In-game tips and coaching read the same numbers.
 5. `docs/ART-DIRECTION.md`: art options. Nothing locked until he picks.
 6. `docs/RESEARCH.md`: sources. Anything cited in the report is read in full first, `[CONFIRM]` until then.
 
@@ -20,6 +20,8 @@ Course project (CSE3145 Game Theory) and an extensible attack/defense game. Owne
   cause where it moves; a card prints exactly what it does; each move has one job; you are drawn where you are; nothing
   needed is below the fold at 1280x720.
 - The scene (`src/ui/scene.ts`) and the verdict text must only use what that seat may see (spec s6).
+- **The study stays hidden.** `analysis.html` is its own page. The game must not link to it, name it, or import its code;
+  `coach.test.ts` checks. After a rules change rerun `tools/insights.ts` as well as the sim, or tips go stale.
 - Lazy by default: stdlib and platform first, no dependency for what a few lines can do, no abstraction with one user.
 - Creative calls (name, copy, art direction, menu wording) are his. Bring options and reasons, not finished picks.
 - After each milestone, update the Session Log below and his vault (`C:\Personal\Aethion\work\` project note).
@@ -43,6 +45,11 @@ Course project (CSE3145 Game Theory) and an extensible attack/defense game. Owne
 - No skill or tool names in code comments.
 
 ## Session Log
+- 2026-12-30: **Consumer version.** Course work done, "awarded good marks"; he wants it slightly commercial. Main menu, How
+  to Play with measured tips, coaching after each match, My Games (`store.ts` keeps moves only and replays them), study
+  moved to its own unlinked page, v3 guides written with the v2 ones kept. 444,000-game habit experiment. The planned
+  per-move score was dropped for defenders: it ranked "only save" (1% wins) above monitoring (73%), since the solver
+  gives information no value.
 - 2026-12-30: **Clarity rework, rules v3**, branch `clarity-rework`, v2 at tag `v2-kill-chain`. He: getting in and out is
   wonky, risk is not justifiable, make it expressible, visuals should hit more. Played v2 with screenshots plus a cold
   playtester: the cause was uncertainty in the rules (two hidden rolls, up to four risk terms) and a map that never

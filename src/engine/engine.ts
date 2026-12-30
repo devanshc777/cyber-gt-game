@@ -73,7 +73,7 @@ export function resolveRound(
     if (evicted) phase = 'outside';
   }
 
-  // 4. Trace: printed on the card, +1 if stopped, +1 if watched. Hiding cools it.
+  // 4. Trace: printed on the card, +1 if stopped, +2 if watched. Hiding cools it.
   const traceParts: TracePart[] = [];
   if (hiding) traceParts.push({ why: 'cooled', n: -Math.min(state.trace, -a.trace) });
   else {

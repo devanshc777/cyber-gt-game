@@ -1,65 +1,49 @@
-# Strategy and game theory: the short version and the deep version
+# Strategy and game theory: the short version and the deep version (rules v3)
 
-> **Describes rules v2** (tag `v2-kill-chain`), the version the live site ran until the 2026-12-30 rework.
-> Current rules: [GAME-SPEC.md](GAME-SPEC.md). What changed and why: [CLARITY-REWORK.md](CLARITY-REWORK.md).
+> Describes rules v3, the rework of 2026-12-30. The earlier version of this document, for rules v2, is
+> [STRATEGY-EXPLAINER-v2.md](STRATEGY-EXPLAINER-v2.md).
 
-Companion to [PROJECT-GUIDE.md](PROJECT-GUIDE.md), which has the full glossary and future scope.
+Companion to [PROJECT-GUIDE.md](PROJECT-GUIDE.md), which has the plain-language glossary and future scope.
 
-- **Part A** is the project on one page.
-- **Part B** explains the strategy and every piece of game theory in the project.
+- **Part A** is the game on one page.
+- **Part B** explains the strategy and the game theory.
 
-Numbers are **measured** unless marked *reading*. A reading is an interpretation of measured data, not a run.
-Sources: [GAME-SPEC.md](GAME-SPEC.md), [report/NUMBERS.md](../report/NUMBERS.md) (10,000-game batches, seed 1) and
-[RUBRIC-REVIEW.md](RUBRIC-REVIEW.md).
+Numbers are **measured** (run or solved) unless marked *Reading:*, which is an interpretation and not a run.
+Sources: [GAME-SPEC.md](GAME-SPEC.md) (the rules), [report/NUMBERS.md](../report/NUMBERS.md) (4,000 games per CPU
+pairing, seed 1), [INSIGHTS.md](INSIGHTS.md) (444,000 games of habit experiments), and exact solves of single
+positions with the project's own solver ([solve.ts](../src/engine/solve.ts)).
 
 ---
 
-# Part A: the project on one page
+# Part A: the game on one page
 
 | | |
 |---|---|
-| **What** | A browser game for CSE3145: attacker vs defender over one website server, 20 rounds, secret simultaneous moves. |
+| **What** | A browser game: attacker against defender over one website, one night, 12 rounds, secret simultaneous moves. |
 | **Live** | https://cyber-gt-game.devanshchowdhary03.workers.dev |
-| **Attacker wins** | Compromise reaches 100 (stolen data plus downtime). |
-| **Defender wins** | The attacker gets traced (Risk past the line, then a dice roll), or 20 rounds pass. |
-| **Attacker's limit** | Risk. Every attack raises it; Lay Low lowers it by 10 but wastes a round. |
-| **Defender's limit** | Budget: 20 points, never refilled. Defences cost 1-2. |
-| **The twist** | The attacker must breach to get Inside. The breach is silent, so the defender never knows the phase for sure. |
-| **Stack** | Vite + TypeScript, own LP solver, seeded RNG, 62 tests, Cloudflare Workers. |
-| **Opponents** | Random, Easy, Greedy, Nash (Hard), Learned (regret matching). |
-| **Proof it works** | 204,574 rounds re-derived independently from the spec text, all match. |
-
-| Cybersecurity idea | In the game |
-|---|---|
-| Kill chain: initial access, then foothold, then objective | Outside to Inside, then Exfiltrate |
-| Top real entry routes: app exploits, stolen credentials, phishing | SQL Injection, Brute Force, Phishing |
-| Attackers stay hidden for weeks | The breach is never announced |
-| Backdoor (persistence) | Persist survives one eviction |
-| Threat hunting | Threat Hunt evicts an active intruder |
-| A clean scan proves nothing | A hunt on a dormant intruder says "nothing found" |
-| Defence in depth | Each defence stops different attacks; none stops all |
-| Port scanning is dual-use | Port Scan (attack) and Self-Audit (defence) |
-
-| Game-theory idea | In the game |
-|---|---|
-| Simultaneous, repeated, finite, stochastic game | Secret moves, 20 rounds, breach and caught rolls |
-| Imperfect information | The defender cannot see the phase |
-| Zero-sum stage games | Two payoff matrices, Outside 6x8 and Inside 4x8 |
-| Mixed-strategy Nash equilibrium via LP | The Hard CPU and the analysis page |
-| Inspection game | Exfiltrate/Lay Low vs Hunt/no hunt |
-| Bayesian belief about a hidden state | The defender CPU's estimate that the attacker is Inside |
-| Optimal stopping and resource rationing | When to strike vs hide; when to spend budget |
-| Regret minimisation in self-play | The Learned CPU |
-| Exploitability | No fixed plan beats the adaptive CPUs |
+| **Attacker wins** | 9 files stolen. |
+| **Defender wins** | The trace meter (12 on Normal) fills, or 6 AM arrives. |
+| **Attacker's limit** | Trace. Every move adds the number on its card; Lay Low takes 3 off. |
+| **Defender's limit** | Budget: starts at 2 (4 when you play defender on Easy or Normal), earns 1 a round, holds at most 4. |
+| **Luck** | None in the rules. The two moves decide everything. Only CPU opponents draw random numbers, to choose moves. |
+| **Hidden** | The defender cannot see whether the attacker is inside, or what it carries. |
+| **Opponents** | Easy (random), Normal (half random, half answers your habits), Hard (equilibrium), Learned (trained by self-play). |
 
 | Headline result | Value |
 |---|---|
-| Hard vs Hard, attacker wins | 45.2% (target 45-55%) |
-| Mean game length | 18.1 rounds (target 10-18; just over the top) |
-| Best fixed attacker plan vs Nash defender | 43% |
-| Best fixed defender plan vs Nash attacker | holds it to 82% |
-| Newcomer on Easy, following tips | attacker 73%, defender 93% |
-| Target missed | The Nash attacker lays low 44% of rounds (target at most about 40%) |
+| Hard against Hard, attacker wins | 48.4% (caught 8.8%, held until 6 AM 42.8%) |
+| Mean match length | 10.24 rounds |
+| Break-ins and evictions per match | 1.86 and 0.96 |
+| Best fixed attack plan against Hard | 48.75% ("scan first") |
+| Best fixed defence plan against Hard | holds the attacker to 69.9% ("train, hunt if inside") |
+
+**Five things worth knowing as a player** (from [INSIGHTS.md](INSIGHTS.md), measured against the CPUs):
+
+1. As attacker, look at the defender's budget before you steal. Below 2, neither Encryption nor a hunt can be bought.
+2. As attacker, hide while you still have room. Never hiding cost 32 points of win rate on Normal.
+3. As attacker, do not always use the same door, and never rely on SQL Injection.
+4. As defender, monitoring on quiet rounds was the strongest habit tested, at every level.
+5. As defender, a quiet rise of 3 trace with no files gone means Brute Force got in.
 
 ---
 
@@ -67,270 +51,302 @@ Sources: [GAME-SPEC.md](GAME-SPEC.md), [report/NUMBERS.md](../report/NUMBERS.md)
 
 ## B1. The model in game-theory terms
 
-Two players, attacker and defender, play a **finite-horizon stochastic game** with **one-sided imperfect
-information**:
+A **finite-horizon, two-player, zero-sum stochastic game with simultaneous moves and one-sided imperfect
+information**. Term by term:
 
-- **State:** phase (Outside/Inside), Compromise, Risk, Knowledge, backdoor, Budget, round.
-- **Each round:** a **simultaneous-move stage game**, with a different payoff matrix per phase.
-- **Chance:** two dice rolls per round, breach in step 5 and caught in step 8.
-- **Information:** the attacker sees almost everything about itself. The defender sees only Budget, Compromise and
-  the round, plus whatever IDS or a hunt reveals.
-- **Payoffs:** each matrix is zero-sum (the defender gets minus the attacker's payoff). Budget and risk are
-  **constraints around** the zero-sum core rather than inside it. That choice is what lets every round be solved as
-  a standard linear program, and it lets the report call the game "a sequence of zero-sum stage games under resource
-  constraints".
+- **Finite horizon:** there is a known last round, the twelfth.
+- **Zero-sum:** one side winning is the other losing.
+- **Stochastic game** (the textbook name for a game that moves between positions): here the moves alone pick the next
+  position. There are no chance events.
+- **Simultaneous:** both choose without seeing the other's choice.
+- **One-sided imperfect information:** one side (the defender) does not know everything that has happened.
 
-## B2. Reading the matrices: counters and dominance
-
-*Measured by checking every pair of rows and columns (scratch script, matrices from GAME-SPEC s4).*
-
-**Outside, what stops each attack (payoff of 0 or less):**
-
-| Attack | Stopped by |
-|---|---|
-| Port Scan | IDS, Firewall, Hunt |
-| Brute Force | IDS, Rate Limiting, Firewall |
-| SQL Injection | **only WAF** |
-| DoS Flood | Rate Limiting, Firewall |
-| Phishing | **only Training** |
-
-- No attacker move dominates another, and no defence dominates all the others. Every option has a job, which is the
-  condition for a game with real guessing (Sirlin's "everything has a counter").
-- SQL Injection and Phishing each have **exactly one** counter. That makes them the strongest breach moves, and they
-  are the ones the equilibrium uses.
-
-**Inside, two facts drive the whole late game:**
-
-1. **Ignoring cost, Threat Hunt weakly dominates every other defence.** Its column (Sniff 0, Exfiltrate -3,
-   Persist -2, Lay Low 0) is at or below every other column. The only things stopping the defender from hunting
-   every round are its **cost** (2 of a 20 budget) and **Lay Low**, which makes a hunt find nothing. That is exactly
-   the structure of an inspection game (B4).
-2. **Firewall and IDS have identical payoffs Inside, but Firewall costs 1 and IDS costs 2.** IDS earns its extra
-   point only through what it reveals and its x1.5 risk. *Reading:* this is why the Nash defender plays Firewall
-   about twice as often as IDS (19.6% vs 9.9%).
-
-## B3. The two stage games, solved
-
-Each round, the Hard CPU solves the zero-sum matrix by linear programming: find the mix that maximises your
-guaranteed payoff against every enemy column.
-
-**Outside** (no pure equilibrium, so the solution is mixed):
-
-| | Equilibrium mix |
-|---|---|
-| Attacker | SQL Injection 26.3%, DoS 37.5%, Phishing 36.3% |
-| Defender | IDS 75%, WAF 12.5%, Training 12.5% |
-| Value | +1.63 per round to the attacker |
-
-- *Check:* against the attacker's mix, IDS, WAF and Training each give 1.63, so the defender is indifferent between
-  them. Every other defence gives more (Idle 6.2). Indifference among the moves you mix over is the signature of a
-  correct equilibrium.
-- Port Scan and Brute Force get 0% in the one-shot game. Port Scan still matters over many rounds, because Knowledge
-  adds +1 per point (up to +3) to later breaches and thefts. A one-round matrix cannot see that future value.
-- IDS 75% is the one-round answer. Over 20 rounds at cost 2 it is unaffordable, so the budget pushes real play away
-  from it.
-
-**Inside** (value 0):
-
-- The attacker's only safe move is Lay Low. Every active move can be punished by a free hunt.
-- The defender has many optimal mixes; the LP returned IDS 45%, Encryption 15%, Hunt 40%.
-- The one-shot answer is "always hide", which is useless as a game. It becomes interesting only when the hunt's
-  price is counted: the inspection game.
-
-## B4. The inspection game (the heart of the late game)
-
-Inside, strip the choice to its bones: **Exfiltrate or Lay Low** against **Hunt or Don't**.
-
-| | Hunt | Don't hunt |
+| Position | Range | Who sees it |
 |---|---|---|
-| **Exfiltrate** | attacker loses L (evicted) | attacker gains g |
-| **Lay Low** | 0, and the defender wasted h | 0 |
+| Round | 1 to 12 | both |
+| Files stolen | 0 to 9 | both |
+| Trace | 0 to 12 on Normal | both |
+| Budget | 0 to 4 | both |
+| Place | outside or inside | attacker |
+| Intel (each point adds a file to Exfiltrate) | 0 to 3 | attacker |
+| Backdoor | yes or no | attacker |
 
-- If the defender always hunts, the attacker hides. If it never hunts, the attacker steals. No pure pair is stable.
-- **Mixed equilibrium:** each side randomises so the other is indifferent.
-  - Attacker indifferent: p x (-L) + (1 - p) x g = 0, so the defender hunts with **p\* = g / (g + L)**.
-  - Defender indifferent: q x L - h = -q x g, so the attacker exfiltrates with **q\* = h / (g + L)**.
-- **The counter-intuitive result:** each side's mix is pinned by the **other** side's numbers.
-  - The attacker's stealing rate is set by the defender's cost of hunting, h: cheaper hunting means less stealing.
-  - The defender's hunting rate is set by the attacker's gain g and loss L.
-  - Making a hunt cheaper therefore does not make the defender hunt more often. It makes the attacker steal less.
-  - A bigger L (a costlier eviction) lowers both rates.
-- Analysis-page defaults (g 30, L 25, h 6): the attacker exfiltrates 10.9% of the time and the defender hunts 54.5%.
-  The sliders show this live.
-- **The same lesson showed up in the build.** When the CPU's maths ignored the cost of a hunt, the attacker hid
-  forever (h = 0 gives q\* = 0). Adding the defender's spending back into the payoff (the kappa term, B6) fixed it.
+A **stage game** is the one-round choice inside the longer game. Every position has its own: rows are the attacker's
+legal moves (6 outside, 4 inside), columns are the defences the budget can pay for (up to 8). The number in a cell is
+the attacker's chance of winning from the position that pair of moves leads to. That is what makes each round a
+zero-sum matrix that can be solved on its own, once the later rounds are solved.
 
-## B5. Hidden state and beliefs
+## B2. Three doors, three locks
 
-The defender plays without knowing the phase, so it keeps a **belief** b = P(attacker is Inside):
+There are three ways in. Each has one lock and its own prize.
 
-- b creeps up every round nothing is seen, because the attacker has had another chance to breach;
-- it jumps on evidence: IDS, a hunt hit, a Compromise jump the size of an exfiltration;
-- it resets after an eviction.
+| Door | Trace | Prize | Lock |
+|---|---|---|---|
+| Phishing | 1 | inside, +1 intel (the quiet one) | Staff Training |
+| SQL Injection | 2 | inside, 1 file at once | Web Firewall |
+| Brute Force | 3 | inside, +2 intel (the richest) | MFA |
 
-It then plays the **Bayesian stage game**. Each attacker "row" is a plan, an Outside move paired with an Inside move,
-worth (1 - b) x Outside payoff + b x Inside payoff. This is the standard way to play against an opponent of unknown
-type (Harsanyi). One matrix captures "I don't know which game I'm in".
+**Matching pennies** is the smallest guessing game: one player wins by matching the other, the other by differing.
+This is a three-way version with unequal prizes. The exact midnight values (attacker's win chance, %, Normal):
 
-Three information effects the report can name:
+| | Staff Training | Web Firewall | MFA |
+|---|---|---|---|
+| Phishing | **32.96** | 60.14 | 60.14 |
+| SQL Injection | 55.90 | **30.25** | 55.90 |
+| Brute Force | 64.59 | 64.59 | **26.62** |
 
-| Effect | Where |
+The diagonal is "you guessed their door". No **pure equilibrium** exists (no pair of fixed moves where neither side
+would want to switch): whatever door is chosen, the defender wants that lock, and whatever lock is chosen, the
+attacker wants another door. So both must play a **mixed strategy**, choosing at random with set odds. If these three
+doors and three locks were the whole round, the odds would be attacker 36.0 / 38.2 / 25.8 and defender
+37.8 / 23.5 / 38.8 (in the table's order), worth 49.88 to the attacker. Not one third each, because the prizes differ.
+
+### The real midnight round
+
+The attacker also has Port Scan and DoS Flood, and the defender has five more options. The full exact matrix:
+
+| attack / defence | Training | Web FW | MFA | Network FW | Encryption | Monitoring | Hunt | Save Up |
+|---|---|---|---|---|---|---|---|---|
+| Phishing | 32.96 | 60.14 | 60.14 | 60.14 | 90.87 | 56.63 | 90.87 | 43.65 |
+| SQL Injection | 55.90 | 30.25 | 55.90 | 55.90 | 89.12 | 50.75 | 89.12 | 39.38 |
+| Brute Force | 64.59 | 64.59 | 26.62 | 64.59 | 89.01 | 57.30 | 89.01 | 50.75 |
+| Port Scan | 58.29 | 58.29 | 58.29 | 32.96 | 72.28 | 53.90 | 72.28 | 46.05 |
+| DoS Flood | 52.54 | 52.54 | 52.54 | 32.96 | 52.54 | 44.43 | 52.54 | 52.54 |
+| Lay Low | 38.22 | 38.22 | 38.22 | 38.22 | 55.37 | 38.22 | 55.37 | 27.79 |
+
+| Equilibrium at midnight | Odds |
 |---|---|
-| **Value of information** | IDS blocks only noisy moves but tells you the phase. Paying for it is worth it only when the answer changes your next move. |
-| **False negative** | "Nothing found" after a hunt fits both an empty network and a dormant intruder, so a clean result barely moves b. |
-| **Leakage** | The defender always sees Compromise, so the size of each jump hints at what happened. Kept on purpose (SPEC-CHANGES ruling A4). |
+| Attacker | DoS Flood 44.05%, Phishing 31.73%, Brute Force 22.71%, SQL Injection 1.51% |
+| Defender | Save Up 41.07%, MFA 25.80%, Network Firewall 17.49%, Staff Training 15.65% |
+| Value | 49.11% to the attacker |
 
-Two bugs found in testing were **information-set violations**: the defender learned the phase from a hunt result's
-wording, and the attacker saw hunts that happened while it was Outside. Both were fixed so each screen shows exactly
-what the rules allow, and a test pins the first one.
+- *Check:* against the attacker's odds, the four defences in the mix all give 49.11. Every other defence gives the
+  attacker more (Monitoring 51.32, Web Firewall 57.35, Encryption or Hunt 73.54). Being indifferent between the
+  moves you mix is what an equilibrium looks like.
+- Encryption and Hunt are wasted outside: the attacker is not in yet, and both cost 2.
+- *Reading:* Save Up is the most common defence because the budget spent at midnight is budget missing later, and the
+  flood is common because it takes that budget away. SQL Injection nearly drops out because it has the lowest "got
+  through" value of the three doors in most columns.
 
-## B6. The dynamic layer: clock, budget, risk
+The value 49.11 counts a night that runs out with files taken as worth a sliver (0.02 times the share stolen), so
+that a losing CPU still tries. The pure win chance with everything visible is 48.72%.
 
-A per-round matrix is myopic. Three measured failures of the plain LP CPU, and the fix for each:
+## B3. The inspection game inside
 
-| Failure (measured) | Cause | Fix in the Hard CPU |
+An **inspection game** is the classic model of an inspector deciding whether to pay for a check and a suspect
+deciding whether to act. Inside the network that is: act or lie low, against hunt or save.
+
+A real position: round 4, inside, trace 3, defender budget 2, no files, no intel, no backdoor. The solver uses only
+two moves on each side (here the attacker gathers intel with Packet Sniffing before stealing):
+
+| | Threat Hunt | Save Up |
 |---|---|---|
-| The attacker hid forever | The LP thought hunting was free (h = 0 in B4). | **Budget term:** score the defender's spending as kappa x scarcity x cost for the attacker. Scarcity grows as budget runs low relative to rounds left. |
-| The attacker procrastinated | A one-round LP cannot see round 20. Hiding in round 19 looks as good as in round 2. | **Clock:** a one-step look-ahead on the estimated chance of still winning in the rounds left, and a risk weight that shrinks as the end nears. |
-| The attacker gave up against a broke defender | A flat win curve said "lost" too early. | **Progress pull:** +0.5 x (Compromise gained, plus 15 for a foothold) keeps it pushing. |
+| Packet Sniffing | 9.95 | 18.71 |
+| Lay Low | 30.13 | 0.78 |
 
-The cell value both sides use (so each round stays zero-sum):
+- Always hunt, and the attacker lies low (the hunt finds nothing and 2 budget is gone). Never hunt, and it sniffs.
+- Equilibrium: sniff 77.0%, lie low 23.0%; hunt 47.0%, save 53.0%; value 14.59%.
+- **Each side's odds come from making the other side indifferent.** The attacker's 77/23 is whatever makes Hunt and
+  Save equally good for the defender; the defender's 47/53 is whatever makes Sniffing and Lay Low equally good for the
+  attacker. In the formula, with cells a, b (top row) and c, d (bottom row): hunt share = (b - d) / ((b - d) + (c - a)),
+  act share = (c - d) / ((c - d) + (b - a)).
+- *Reading:* do not ask "which move is strongest for me?". Ask "what would my opponent like me to do often?".
 
-`value = win chance of next state + 0.5 x progress - w x risk change + kappa x scarcity x defender cost`
+The same structure with different prizes later in the night: round 6, inside, trace 6, 5 files, 1 intel, budget 2.
+The attacker exfiltrates 71.2%, lies low 27.2% and plants a backdoor 1.6%; the defender saves 68.4%, hunts 16.7% and
+encrypts 14.9%; value 61.35%.
 
-with `w = (0.05 + 1.5 x (R / line)^2) x min(1, rounds left / 5)`. Risk matters most near the trace line and least at
-the end, since a timeout loses as surely as getting caught.
+The price of a hunt is not a separate term. It is inside the cells: spending 2 budget leads to a position with less
+budget, and that position is worth more to the attacker.
 
-In classic terms:
+## B4. Belief and signals
 
-- The **attacker** solves an **optimal stopping** problem: when to strike and when to cool down.
-- The **defender** solves a **rationing (knapsack-like)** problem: about ten 2-point actions across 20 rounds.
-  *Measured:* the Nash defender runs out of budget in 83.8% of games.
+The defender cannot see the attacker's place, so it reasons from **signals**: what changes on its own screen. Trace is
+public and every point has a cause, so the size of a change narrows the suspects. You always see a move you stopped, a
+move made while you were Monitoring, and a flood. For a move you did not see:
 
-**Safe exploitation.** Pure minimax never punishes a predictable opponent; it earns the game value and no more. So
-when your play shows a pattern, the Hard CPU switches to the best response against it, with a probability that rises
-with evidence (at most 90%). It does so only when that response beats the equilibrium mix against the same observed
-play, so it cannot be baited into doing worse.
+| What you see | What it can have been | Where they are now |
+|---|---|---|
+| Trace +1, no files | Phishing or Port Scan (from outside), Packet Sniffing or Backdoor (from inside), minus whichever your lock would have stopped | unknown |
+| Trace +2, 1 file | SQL Injection | inside |
+| Trace +2, 2 or more files | Exfiltrate (the count is 2 plus their intel) | inside |
+| Trace +3, no files | Brute Force | inside, with admin intel |
+| Trace falls, or stays at 0 | Lay Low | unchanged |
+
+So the doubt sits behind a +1 and behind a cooling trail. A hunt that says "nothing found" means outside **or** lying
+low: it does not prove you are clean.
+
+The Hard defender keeps a **Bayesian belief**: a probability for each possible hidden position (place, backdoor,
+intel), updated by Bayes' rule from exactly what it saw, assuming the attacker plays mostly the equilibrium (60%) and
+partly anything (40%). Measured from the opening position: after a quiet Phishing into Save Up (trace +1) it puts 79.4%
+on "inside"; after a quiet Brute Force (+3) or SQL Injection (+2) it puts 100% on it. It then solves one matrix over
+plans of the form "if they are outside do X, if inside do Y", weighted by the belief.
+
+**Monitoring** is the one move that buys information. It stops nothing, shows the move and the place, and adds 2 trace.
+*Reading:* its worth is mostly in what you do next, which is exactly what the solver cannot price (see B8 and B9).
+
+## B5. Public resources: budget and trace
+
+Both limits are visible to both sides, so they are part of the guessing.
+
+Exact value of the opening position when one number is changed:
+
+| Defender's starting budget | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Attacker's win chance | 90.9% | 62.6% | 49.1% | 37.4% | 29.4% |
+
+| Trace limit | 10 | 12 | 14 |
+|---|---|---|---|
+| Attacker's win chance | 40.4% | 49.1% | 55.7% |
+
+- **Budget** decides what is possible next round. With 0 the defender can only Save Up. With 1 it cannot hunt or
+  encrypt. In the round 4 position of B3, dropping the budget from 2 to 1 raises the attacker's value from 14.59% to
+  34.86%.
+- **Saving at 4 wastes income,** because the budget cannot go above 4.
+- **Trace** is the attacker's clock. A stopped move adds 1 and Monitoring adds 2, so the defender can push it up.
+  *Reading:* budget lets the attacker time a theft, and trace lets the defender time a squeeze.
+
+## B6. A finite horizon and backward induction
+
+**Backward induction** means solving the last round first, then using those answers to solve the round before, back to
+midnight. The solver does this for every position on Normal: 6,480 positions per round (3 places, counting "inside
+with a backdoor" separately, times 9 file counts, 12 trace levels, 4 intel levels and 5 budgets), 12 rounds, a small
+linear program (a standard optimisation that finds the best mix) wherever there is no pure answer. It takes under a
+second.
+
+What the clock does, exactly. An attacker still outside, with no files, no trace, and the defender on 2 budget:
+
+| Round | 1 | 2 | 3 | 4 | 5 | 6 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|
+| Attacker's win chance | 49.1% | 38.2% | 29.4% | 19.6% | 11.5% | 0.8% | 0.2% | 0.0% |
+
+*Reading:* wasted rounds are expensive for the attacker. Five rounds spent getting nowhere is nearly the match.
+
+In the last round the game collapses: nothing later exists, so a cautious move has no value and only stealing
+matters. In the round 12 inside position (trace 3, no files) every value is near zero because 9 files are out of reach.
+
+This exact solution assumes **everything is visible**. It is the yardstick, not a solution of the hidden game.
 
 ## B7. The opponent ladder
 
-| CPU | Theory | What it teaches |
-|---|---|---|
-| Random | Uniform mix | Baseline. Loses to anything with a plan. |
-| Easy | Epsilon-greedy (50% random, 50% greedy) | A forgiving, readable opponent. |
-| Greedy | Best response to your observed history (fictitious-play style) | Punishes habits; beaten by variety. |
-| Nash | Per-state minimax LP + belief + clock + budget + safe exploitation | Unexploitable in each round; punishes patterns. |
-| Learned | Regret matching in self-play, 20,000 games, average strategy | In two-player zero-sum games the average strategy of regret matching moves toward equilibrium. It is the idea behind CFR poker bots. |
+| Level | CPU | How it chooses | Game-theory name |
+|---|---|---|---|
+| Easy | Random | Any legal move | Uniform strategy |
+| Normal | Half | Each round, random or the best reply to what it has seen you do, equal chance | Noisy fictitious play |
+| Hard | Equilibrium | Samples this position's solved mix; the defender uses its belief | Nash (minimax) mixed strategy |
+| Learned | Self-play | Trained over 60,000 games by regret matching | Regret minimisation |
 
-**Regret matching in one line:** after each game, for every move, ask "how much better would that have done?" Keep a
-running total, and play each move in proportion to its positive total.
+**Regret** is how much better another move would have done in hindsight. Regret matching plays each move in
+proportion to its accumulated positive regret. The Learned CPU uses coarse position groups, and falls back to Hard
+where it has no entry.
 
-Attacker win % at Normal, 10,000 games per cell:
+The difficulty also changes one number: as attacker the trace limit is 14, 12, 10; as defender the starting budget is
+4, 4, 2.
 
-| Attacker vs defender | Random | Greedy | Nash | Learned |
+A pure best-reply CPU (called Greedy in the data) is not a menu level: it punishes a habit so sharply that a sensible
+newcomer won less against it than against the equilibrium.
+
+| Strong player (the Hard CPU) wins | Easy | Normal | Hard | Learned |
 |---|---|---|---|---|
-| Greedy attacker | 79.9 | 65.4 | 48.4 | 17.7 |
-| Nash attacker | 85.7 | 66.8 | 45.2 | 16.3 |
-| Learned attacker | 96.1 | 87.3 | 55.3 | 30.6 |
+| as attacker | 98.95% | 87.95% | 42.28% | 65.85% |
+| as defender | 95.82% | 85.47% | 51.4% | 79.1% |
 
-The Learned CPU is the strongest on both sides. As a defender it holds even the Nash attacker to 16%.
+## B8. Exploitability: can one fixed plan win?
 
-## B8. What equilibrium play looks like, and the strategy it implies
+**Exploitability** is how much a predictable strategy loses to an opponent that answers it. Attacker win %,
+2,000 games per cell:
 
-**Hard vs Hard move shares (measured):**
-
-| Attacker | Share | Defender | Share |
+| Fixed attack plan | vs Greedy | vs Hard | vs Learned |
 |---|---|---|---|
-| Lay Low | 43.8% | Idle | 37.3% |
-| Exfiltrate | 25.4% | Threat Hunt | 32.1% |
-| Phishing | 22.8% | Firewall | 19.6% |
-| SQL Injection | 7.8% | IDS | 9.9% |
-| DoS | 0.2% | Training | 0.9% |
-| | | WAF | 0.3% |
+| scan first | 0 | 48.75 | 45.05 |
+| backdoor first | 100 | 41.5 | 56.1 |
+| brute, steal | 0 | 39.9 | 30.6 |
+| phish, steal | 0 | 34.75 | 41.85 |
+| flood only | 0 | 0 | 0 |
 
-First breach at round 4.0 on average. A breach happens in 99.95% of games, and there are 1.52 evictions per game.
-
-***Reading*: the strategy this implies.**
-
-**Attacker:**
-
-1. **Break in with Phishing.** Only Training stops it, and a rational defender almost never buys Training (0.9%),
-   because Training is worthless once you are Inside and the budget is tight. SQL Injection is the backup: only WAF
-   stops it, and WAF is just as rarely bought.
-2. **Get in early.** Breaching around round 4 leaves enough rounds to steal 100.
-3. **Inside, it is the inspection game.** Mix Exfiltrate and Lay Low; never be predictable. Hiding about as often as
-   stealing is roughly what equilibrium play does.
-4. **Read the defender's budget.** It drains about one point per round. Late in the game a broke defender cannot
-   hunt, so steal hard then.
-5. **Lay Low near the trace line,** and plant a Persist when hunts start landing, so the next one burns the backdoor
-   instead of evicting you.
-6. Port Scan early pays only if the game will run long enough for Knowledge to matter. DoS is almost never worth its
-   +18 risk.
-
-**Defender:**
-
-1. **Idle is a real move, not a mistake.** Saving budget is how you afford hunts later; equilibrium play idles over a
-   third of rounds.
-2. **Don't chase every attack Outside.** Per-attack counters (WAF, Training) are rarely worth 2 points, since they
-   are useless once the attacker is in.
-3. **Firewall is the efficient default.** At cost 1 it cuts attacker Knowledge Outside and matches IDS's payoff
-   Inside.
-4. **Hunt when your belief says Inside:** after Compromise starts rising, or after IDS shows them in. Expect "nothing
-   found" sometimes. It does not prove you are clean.
-5. **Use IDS to find out, not to defend.** Buy it when not knowing the phase is costing you decisions.
-6. **Be unpredictable about hunting.** A hunt every other round on a fixed beat is exactly what a hiding attacker
-   reads.
-
-## B9. Exploitability: no fixed plan wins
-
-Attacker win % (10,000 games each):
-
-| Fixed attacker plan | vs Greedy | vs Nash | vs Learned |
+| Fixed defence plan | Greedy attacker | Hard attacker | Learned attacker |
 |---|---|---|---|
-| cautious SQLi (lay low near the line) | 31.4 | **43.2** | 8.8 |
-| cautious phishing | 32.4 | 41.8 | 11.8 |
-| backdoor first | 10.2 | 26.5 | 16.3 |
-| hide from hunts | 1.8 | 6.8 | 0 |
-| phish then exfil, never hide | 0 | 1.3 | 0 |
-| DoS only | 0 | 0 | 0 |
+| train, hunt if inside | 100 | 69.9 | 57.65 |
+| always Monitoring | 100 | 76.9 | 42.35 |
+| encrypt when you can | 100 | 89.4 | 37.3 |
+| always Save Up | 100 | 99.85 | 99.45 |
 
-| Fixed defender plan | vs Greedy | vs Nash | vs Learned |
-|---|---|---|---|
-| always Hunt | 87.0 | **82.1** | 96.0 |
-| always IDS | 78.4 | 83.7 | 98.7 |
-| train, hunt if inside | 92.7 | 86.9 | 96.2 |
-| always Idle | 100 | 99.96 | 100 |
+No plan is safe against everyone. "Backdoor first" beats Greedy every time and Hard only 41.5% of the time. *Reading:*
+"encrypt when you can" looks poor against Hard and strong against Learned, which shows the Learned attacker has a
+blind spot of its own.
 
-Any fixed plan, on either side, loses to an opponent who adapts. That is the practical meaning of "no dominant
-strategy", and the reason to mix.
+## B9. What hiding is, and is not, shown to be worth
 
-## B10. How game theory redesigned the game
+| Hard against Hard, Normal | Attacker wins |
+|---|---|
+| Everything visible (computed exactly) | 48.72% |
+| Attacker hidden from the defender (24,000 games, about 0.6 points of error) | 48.98% |
 
-1. **v1 had a dominant strategy.** Always-IDS held every attacker to 0%. Proof: IDS cost 1, so 20 rounds fit the
-   budget. The attacker's best hit against IDS gave 6 Compromise for at least 12.25 risk, and Lay Low removes only
-   10. Reaching 100 needed about 34 rounds out of 20.
-2. **Tuning the numbers only moved the dominance.** After tuning, a one-line attacker plan ("phish, lay low near the
-   line") won 100%.
-3. **Root cause:** Lay Low had no counter. A move that costs nothing, cannot be punished and resets the attacker's
-   only limit breaks the guessing game.
-4. **v2 fix:** a hidden Inside phase where hiding has a counter-loop. Exfiltrate beats anything but Hunt, Hunt beats
-   an active intruder, and Lay Low beats Hunt. IDS cost rose to 2.
-5. **Balance by the spec's knob order:** starting budget first. Budget -4 moved Nash vs Nash from 20% to about 45-50%
-   attacker wins.
+The gap is 0.26 points, smaller than the simulation error. **This does not show that hiding is worthless.** It shows
+that these two CPUs do not turn it into wins:
 
-Analysis came before art, so no balance fix ever forced redrawn assets.
+- The Hard attacker plays the solution of the visible game. It never does anything *because* it is unseen.
+- The Hard defender approximates: it keeps a belief, but values later rounds as if they will be visible, so it
+  undervalues information such as Monitoring.
 
-## B11. Claims the report can make, and how strong each is
+A sharper attacker could get more out of hiding and a sharper defender could give up less. Solving the hidden game
+properly (for example with counterfactual regret minimisation, the method used in strong poker programs) is open work.
+
+## B10. What the habit experiments say, level by level
+
+Method: one scripted player, one habit changed, every level. Full tables and limits are in
+[INSIGHTS.md](INSIGHTS.md). Win % (change from the base player).
+
+**Attacker.** The base player picks a random door, steals whenever inside and hides with 3 trace left.
+
+| Habit | Easy | Normal | Hard | Learned |
+|---|---|---|---|---|
+| Base | 96 | 50 | 23 | 41 |
+| Steal only when they have under 2 budget, or behind a backdoor | 98 (+2) | 82 (+32) | 25 (+2) | 57 (+16) |
+| Port Scan first, then watch the budget, phish or brute force only | 99 (+3) | 92 (+42) | 44 (+21) | 69 (+28) |
+| Port Scan before going in | 97 (+1) | 62 (+12) | 43 (+20) | 55 (+14) |
+| Always brute force | 95 (-1) | 44 (-6) | 33 (+9) | 56 (+15) |
+| Always SQL injection | 93 (-4) | 32 (-19) | 3 (-20) | 23 (-18) |
+| Hide with 5 trace left | 98 (+2) | 68 (+18) | 22 (-2) | 39 (-2) |
+| Keep a backdoor planted before every steal | 97 (+1) | 67 (+17) | 24 (+1) | 48 (+7) |
+| Never hide | 82 (-14) | 18 (-32) | 16 (-7) | 25 (-16) |
+
+**Defender.** The base player locks a random door and hunts after a sure sign of a break-in.
+
+| Habit | Easy | Normal | Hard | Learned |
+|---|---|---|---|---|
+| Base | 75 | 39 | 2 | 20 |
+| Monitor every quiet round | 97 (+23) | 73 (+34) | 31 (+29) | 55 (+35) |
+| Also treat a +3 trace as a break-in | 82 (+7) | 52 (+13) | 2 (-0) | 21 (+1) |
+| Guard only Phishing and Brute Force | 78 (+4) | 49 (+10) | 4 (+2) | 33 (+14) |
+| Answer a break-in with Encryption instead | 70 (-5) | 27 (-12) | 1 (-1) | 36 (+16) |
+| Threat Hunt whenever affordable | 93 (+18) | 35 (-4) | 8 (+6) | 26 (+6) |
+| Staff Training every round | 42 (-32) | 2 (-37) | 1 (-1) | 1 (-19) |
+
+**Habits that help on Normal and stop helping on Hard:** waiting for the defender's budget to run down (+32 becomes
++2), hiding early (+18 becomes -2), lying low right after getting in (+16 becomes -1), planting a backdoor first (+17
+becomes +1), and for the defender reading the +3 trace on its own (+13 becomes -0).
+
+*Reading:*
+
+- Normal answers your habits only half the time and is otherwise random, so patient play has time to pay. Hard does
+  not chase habits, and its tighter numbers (trace limit 10 for your attack, 2 starting budget for your defence) leave
+  less room to wait.
+- The Hard column mixes a smarter opponent with harsher numbers, so these runs cannot separate the two.
+- A defender's base of 2% on Hard is so low that small habits have little to add to.
+
+## B11. Claims, and how strong each is
 
 | Claim | Strength |
 |---|---|
-| The Outside stage game has no pure equilibrium; the mix is as in B3 | Measured (LP, checked by indifference) |
-| Inside, ignoring cost, Hunt weakly dominates; with cost it is an inspection game | Measured (matrix check) plus standard theory |
-| q\* = h / (g + L), p\* = g / (g + L) | Derived in closed form (B4) |
-| v1 always-IDS wins | Measured plus proof |
-| No fixed plan beats the Nash/Learned CPUs | Measured (B9) |
-| Nash vs Nash about 45% attacker, 18.1 rounds | Measured |
-| The engine matches the written rules | Measured: 204,574 rounds re-derived independently |
-| The strategy advice in B8 | Reading of measured move shares |
-| CPUs are per-state solvers, not a full-game solution | Stated limit |
-| Payoff numbers are designed, not taken from incident data | Stated limit |
+| The rules contain no chance; only CPUs use random numbers | Measured: 343,818 rounds re-derived from the written rules, all match ([playtest.ts](../tools/playtest.ts), 2,000 games per row) |
+| The midnight round has no pure equilibrium; odds as in B2 | Measured (exact solve, checked by indifference) |
+| With everything visible the match is solved exactly | Measured (backward induction) |
+| Hard against Hard: attacker 48.4%, 10.24 rounds | Measured (4,000 games) |
+| No tested fixed attack beats Hard more than 48.75% of the time | Measured, for the plans tested only |
+| Monitoring on quiet rounds helps a simple defender at every level | Measured against these CPUs |
+| Why a habit works (the readings in B2, B3, B5, B10) | Reading |
+| Hiding is worth nothing | **Not shown.** The gap is below the error, and the CPUs cannot exploit hiding |
+| These habits work against people | **Not shown.** No study with human players |
+| The CPUs play the hidden game optimally | **Not shown,** and known to be approximate |
+| The numbers reflect real incidents | **Not claimed.** They are designed for play |

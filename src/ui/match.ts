@@ -2,14 +2,15 @@ import { website as arena } from '../engine/arenas/website';
 import { affordable, attackerOptions, filesTaken, newGame, resolveRound } from '../engine/engine';
 import { attackerView, belief, defenderRound, defenderView, hiddenStage, insideBelief, makeAttackerCpu, makeDefenderCpu, type CpuKind } from '../engine/cpu';
 import { makeRng } from '../engine/rng';
-import type { Difficulty, GameState, Role, RoundResult } from '../engine/types';
+import type { GameState, Role, RoundResult } from '../engine/types';
 import { DOES, clock, nameOf } from './copy';
 import { attachHelp, attackerVerdict, causes, defenderVerdict, preview, rulesSheet, stops } from './guide';
+import { tipFor } from './coach';
 import { Scene, art, type Look } from './scene';
+import { settingsFor, type Level } from './store';
 
-export interface MatchSetup { role: Role; difficulty: Difficulty; cpu: CpuKind; label: string }
-/** states[i] is the state before round i + 1; the last one is final. */
-export interface MatchEnd { setup: MatchSetup; final: GameState; history: RoundResult[]; states: GameState[] }
+export interface MatchSetup { role: Role; level: Level }
+const CPU: Record<Level, CpuKind> = { easy: 'random', normal: 'half', hard: 'nash', learned: 'trained' };
 
 const help = (k: string) => `<button class="q" data-help="${k}" aria-label="What is this?">?</button>`;
 const img = (id: string) => `<img src="${art(id)}" alt="">`;
@@ -19,14 +20,14 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const pips = (total: number, on: number, cls: string) =>
   `<span class="pips ${cls}" data-on="${on}">${Array.from({ length: total }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
-export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: MatchEnd) => void, onQuit: () => void) {
-  const { role } = setup;
-  const st = arena.settings[role][setup.difficulty];
+export function startMatch(root: HTMLElement, setup: MatchSetup, tipNo: number, onEnd: (history: RoundResult[]) => void, onQuit: () => void) {
+  const { role, level } = setup;
+  const st = settingsFor(role, level);
   const rng = makeRng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0);
-  const cpuAtt = role === 'defender' ? makeAttackerCpu(setup.cpu, arena, st) : null;
-  const cpuDef = role === 'attacker' ? makeDefenderCpu(setup.cpu, arena, st) : null;
+  const cpuAtt = role === 'defender' ? makeAttackerCpu(CPU[level], arena, st) : null;
+  const cpuDef = role === 'attacker' ? makeDefenderCpu(CPU[level], arena, st) : null;
   let state = newGame(st);
-  const history: RoundResult[] = [], states: GameState[] = [state];
+  const history: RoundResult[] = [];
   let busy = false;
   let hiding = false;
 
@@ -162,7 +163,6 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     const lookBefore = look(before, history, hiding);
     const { state: after, result: r } = resolveRound(arena, st, state, a, d);
     history.push(r);
-    states.push(after);
     state = after;
     hiding = a === arena.layLow;
     const lookAfter = look(after, history, hiding);
@@ -196,7 +196,7 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     if (state.winner) {
       $('hint').innerHTML = '';
       $('actions').innerHTML = '<button class="btn primary finish" id="finish">SEE HOW THE NIGHT WENT</button>';
-      $('finish').addEventListener('click', () => onEnd({ setup, final: state, history, states }));
+      $('finish').addEventListener('click', () => onEnd(history));
       $('finish').focus();
     } else renderActions();
   }
@@ -215,16 +215,17 @@ export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: Matc
     root.querySelectorAll<HTMLButtonElement>('.act')[+e.key - 1]?.click();
   };
   addEventListener('keydown', key);
-  $('help').addEventListener('click', () => rulesSheet(st));
+  $('help').addEventListener('click', () => rulesSheet(st, role));
   $('quit').addEventListener('click', onQuit);
 
   renderNight();
   renderRace();
   renderActions();
   scene.rest(look(state, history, false));
+  const tip = tipFor(role, level, tipNo);
   $('reveal').className = 'reveal quiet';
   $('reveal').innerHTML = `<div class="verdict"><h3>MIDNIGHT</h3><p>${role === 'attacker'
     ? `Get through a door, then take ${st.files} files before 6 AM. Fill your trace and you are caught.`
-    : `Someone is out there. Keep ${st.files} files safe until 6 AM. You see them only when you stop them or watch them.`}</p></div>`;
+    : `Someone is out there. Keep ${st.files} files safe until 6 AM. You see them only when you stop them or watch them.`}</p></div><div class="tip-box"><b>TIP: ${tip.title}</b><p>${tip.text}</p></div>`;
   attachHelp(root);
 }

@@ -1,4 +1,31 @@
-# PRD: Cyber Attack/Defense game (working title)
+# PRD: ATTACKER // DEFENDER (working title)
+
+> **Direction since 2026-12-30:** a game for a general player. The course project it began as is finished; its product
+> brief is kept below the line as history. Rules: `docs/GAME-SPEC.md`. What comes next: `docs/ROADMAP.md`.
+
+## Who it is for
+Someone who likes short games of nerve and has never heard of SQL injection. They arrive from a link or a video, on a
+laptop or a phone, and give it one minute.
+
+## What they must get
+1. **Playing within a minute.** Main menu, pick a side, a four-slide intro the first time only.
+2. **Never confused.** The clarity test in `CLAUDE.md` applies to every screen.
+3. **A reason to go again.** After each match: the round that decided it, what they did well, and the one or two habits
+   that would help most. Advice comes from simulated games and is only given where it was measured to help.
+4. **Their own record.** My Games: results by side and opponent, the habit that keeps coming up, every match reopenable.
+   Stored in their browser, nothing sent anywhere.
+5. **Something true.** Every attack and its lock is real, with a one-line plain explanation in How to Play.
+
+## What they must not see
+Theory. No matrices, no equilibrium, no solver talk. The full study is a separate page the game does not link to and
+whose code it does not ship (a test guards this).
+
+## Not yet
+Accounts, two players, more battlegrounds, sound, payment.
+
+---
+
+# History: the course-project brief (October 2026)
 
 > Working title until Devansh names it. Course project for **CSE3145 Game Theory** (MUJ, Jul-Nov 2026),
 > worth 10 marks of CWS. Rules live in `docs/GAME-SPEC.md` (v2 "kill chain", adopted 2026-10-30; his original brief verbatim in `docs/GAME-SPEC-v1.md`). This file is the product around them.
