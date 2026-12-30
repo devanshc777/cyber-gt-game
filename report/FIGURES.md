@@ -22,7 +22,7 @@ page's defaults). Every simulated number is in [NUMBERS.md](NUMBERS.md). Rules v
 | `fig-09a_attacker_moves.png` | Share of rounds for each attacker move in Hard vs Hard. |
 | `fig-09b_defender_moves.png` | Share of rounds for each defender move in Hard vs Hard. |
 | `fig-10_fixed_plans-a.png` | Fixed attack plans against each adaptive defender CPU (attacker win %): none reaches 50% against Hard. |
-| `fig-10_fixed_plans-b.png` | Fixed defence plans against each adaptive attacker CPU (attacker win %): none holds Hard under 80%. |
+| `fig-10_fixed_plans-b.png` | Fixed defence plans against each adaptive attacker CPU (attacker win %): the best holds Hard to 70%. |
 | `fig-11_learned_policy-a.png` | Learned attacker, inside with plenty of trace left, early: its mix. |
 | `fig-11_learned_policy-b.png` | Learned defender, attacker probably inside, early: its mix. |
 
