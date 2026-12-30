@@ -1,4 +1,4 @@
-// An arena is pure data: everything spec s3-s7 says about one battleground.
+// An arena is pure data: everything the spec says about one battleground.
 // A new arena is a new file shaped like this, never new engine code.
 
 export type Role = 'attacker' | 'defender';
@@ -9,26 +9,36 @@ export interface AttackerAction {
   id: string;
   name: string;
   phase: Phase | 'both';
-  baseRisk: number;
+  /** Trace this move always leaves. Negative cools the trail (Lay Low). */
+  trace: number;
+  /** The one defence that stops it (spec s4). Null: nothing but a hunt can. */
+  lock: string | null;
+  /** What it does when it is not stopped. */
+  enter?: boolean;
+  files?: number;
+  /** Adds the attacker's intel to the files taken. */
+  intelBonus?: boolean;
+  intel?: number;
+  backdoor?: boolean;
+  /** Budget the defender loses. */
+  drain?: number;
 }
 
 export interface DefenderAction {
   id: string;
   name: string;
   cost: number;
-}
-
-export interface RiskMultiplier {
-  defender: string;
-  attackers: string[] | 'any';
-  multiplier: number;
+  kind: 'lock' | 'watch' | 'hunt' | 'save';
 }
 
 export interface Settings {
   rounds: number;
+  /** Files the attacker needs. */
+  files: number;
+  /** Trace at which the attacker is caught. */
+  trace: number;
+  /** Defender's starting budget. */
   budget: number;
-  riskScale: number;
-  threshold: number;
 }
 
 export interface Arena {
@@ -36,70 +46,52 @@ export interface Arena {
   name: string;
   attackers: AttackerAction[];
   defenders: DefenderAction[];
-  /** payoff[phase][attackerId][defenderIndex], attacker's damage points (s4). */
-  payoff: Record<Phase, Record<string, number[]>>;
-  riskMultipliers: RiskMultiplier[];
-  /** The no-attack action: fixed risk change, no multipliers, no noisy failure; dodges a hunt (s5). */
-  layLow: { id: string; risk: number };
-  /** Forced when the defender cannot afford its pick (s5.2). */
-  idle: string;
-  /** Outside attacks that can breach, with chance min(P / divisor, cap) (s5.5). */
-  breach: { attacks: string[]; divisor: number; cap: number };
-  /** C added per point of positive P (s5.5). */
-  damage: Record<string, number>;
-  knowledge: {
-    max: number;
-    /** Attacks that add min(K, bonusCap) to a positive P (s5.4). */
-    bonusAttacks: string[];
-    bonusCap: number;
-    /** Attacks that raise K by 1 when P > 0 (s5.6). */
-    gainAttacks: string[];
-    /** Defenses that lower K by 1 while the attacker is outside (s5.6). */
-    reduceDefenders: string[];
-  };
-  /** Inside: this defense evicts an active attacker unless a backdoor absorbs it (s5.5). */
-  hunt: { defender: string; evictRisk: number };
-  /** Inside: this attack plants a backdoor. */
-  persist: string;
-  noisyFailureRisk: number;
-  /** Defenses under which the defender sees the attacker's action and phase (s9). */
-  detectors: string[];
-  /** Settings per player role and difficulty (s7). */
+  layLow: string;
+  save: string;
+  hunt: string;
+  /** Extra trace when a move is stopped, by a lock or a hunt. */
+  stoppedTrace: number;
+  /** Extra trace on any move made while the watch defence is on. */
+  watchedTrace: number;
+  income: number;
+  budgetMax: number;
+  intelMax: number;
   settings: Record<Role, Record<Difficulty, Settings>>;
 }
 
 export interface GameState {
   round: number;
   phase: Phase;
-  compromise: number;
-  risk: number;
-  knowledge: number;
+  files: number;
+  trace: number;
+  intel: number;
   backdoor: boolean;
   budget: number;
   winner: Role | null;
-  reason: 'breach' | 'caught' | 'timeout' | null;
+  reason: 'stolen' | 'caught' | 'timeout' | null;
 }
 
 export type HuntResult = 'evicted' | 'backdoor-burned' | 'nothing-found';
+
+export interface TracePart { why: 'move' | 'stopped' | 'watched' | 'cooled'; n: number }
 
 export interface RoundResult {
   round: number;
   phaseBefore: Phase;
   attack: string;
-  /** What the defender picked, and what actually ran after the budget check. */
-  defensePicked: string;
   defense: string;
-  payoff: number;
-  breached: boolean;
-  /** Set when the defender hunted while the attacker was inside. */
+  /** Null on Lay Low: there was nothing to stop. */
+  stopped: boolean | null;
+  entered: boolean;
+  /** Set whenever the defender hunted. */
   hunt: HuntResult | null;
-  compromiseDelta: number;
-  riskDelta: number;
-  knowledgeDelta: number;
-  caughtChance: number;
-  caught: boolean;
-  /** Attacker's view: the attack was blocked (P <= 0). Null on Lay Low. */
-  blocked: boolean | null;
-  /** Defender's view: it saw the attacker's action and phase this round. */
+  filesDelta: number;
+  /** Every point of trace has a named cause; they sum to traceDelta. */
+  traceParts: TracePart[];
+  traceDelta: number;
+  intelDelta: number;
+  /** Budget lost to a flood this round. */
+  drained: number;
+  /** The defender saw the attacker's move and place this round. */
   attackSeen: boolean;
 }

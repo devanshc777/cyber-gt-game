@@ -1,159 +1,107 @@
-import type { Arena, GameState, HuntResult, Phase, RoundResult, Settings } from './types';
-import type { Rng } from './rng';
+import type { Arena, AttackerAction, GameState, HuntResult, Phase, RoundResult, Settings, TracePart } from './types';
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 export function newGame(settings: Settings): GameState {
   return {
-    round: 1, phase: 'outside', compromise: 0, risk: 0, knowledge: 0, backdoor: false,
+    round: 1, phase: 'outside', files: 0, trace: 0, intel: 0, backdoor: false,
     budget: settings.budget, winner: null, reason: null,
   };
 }
+
+export const attackerAction = (arena: Arena, id: string): AttackerAction => {
+  const a = arena.attackers.find((x) => x.id === id);
+  if (!a) throw new Error(`unknown attack ${id}`);
+  return a;
+};
+export const defenderAction = (arena: Arena, id: string) => {
+  const d = arena.defenders.find((x) => x.id === id);
+  if (!d) throw new Error(`unknown defence ${id}`);
+  return d;
+};
 
 /** Attacker actions open in this phase, in arena order. */
 export function attackerOptions(arena: Arena, phase: Phase): string[] {
   return arena.attackers.filter((a) => a.phase === phase || a.phase === 'both').map((a) => a.id);
 }
 
-/** Defender actions affordable with this budget (s5.2). */
+/** Defender actions affordable with this budget. */
 export function affordable(arena: Arena, budget: number): string[] {
   return arena.defenders.filter((d) => d.cost <= budget).map((d) => d.id);
 }
 
-export function riskMultiplier(arena: Arena, attack: string, defense: string): number {
-  if (attack === arena.layLow.id) return 1;
-  const m = arena.riskMultipliers.find(
-    (r) => r.defender === defense && (r.attackers === 'any' || r.attackers.includes(attack)),
-  );
-  return m ? m.multiplier : 1;
-}
+/** Files one successful move takes with this much intel. The move cards print this same number. */
+export const filesTaken = (a: AttackerAction, intel: number) => (a.files ?? 0) + (a.intelBonus ? intel : 0);
 
 /**
- * One round, spec s5 steps 2-9 in order. Step 1 (secret simultaneous choice) is the caller's job:
- * both actions arrive together. Pure apart from rng(): at most one breach roll, then at most one caught roll.
+ * One round, spec s5. There is no dice roll anywhere: both moves decide everything, so every change on screen can
+ * be explained by the two cards.
  */
 export function resolveRound(
-  arena: Arena,
-  settings: Settings,
-  state: GameState,
-  attack: string,
-  defensePicked: string,
-  rng: Rng,
+  arena: Arena, settings: Settings, state: GameState, attack: string, defense: string,
 ): { state: GameState; result: RoundResult } {
   if (state.winner) throw new Error('game is over');
-  const row = arena.payoff[state.phase][attack];
-  if (!row) throw new Error(`${attack} is not available ${state.phase}`);
-  const attacker = arena.attackers.find((a) => a.id === attack)!;
-  const isLayLow = attack === arena.layLow.id;
-  const outside = state.phase === 'outside';
+  const a = attackerAction(arena, attack);
+  const d = defenderAction(arena, defense);
+  if (a.phase !== 'both' && a.phase !== state.phase) throw new Error(`${attack} is not available ${state.phase}`);
+  if (d.cost > state.budget) throw new Error(`${defense} costs ${d.cost}, budget is ${state.budget}`);
+  const hiding = attack === arena.layLow;
+  const inside = state.phase === 'inside';
 
-  // 2. Defender pays; unaffordable means forced Idle.
-  const costOf = (id: string) => {
-    const d = arena.defenders.find((x) => x.id === id);
-    if (!d) throw new Error(`unknown action ${id}`);
-    return d.cost;
-  };
-  const defense = costOf(defensePicked) > state.budget ? arena.idle : defensePicked;
-  const di = arena.defenders.findIndex((d) => d.id === defense);
-  const budget = state.budget - costOf(defense);
+  // 1. Was it stopped? One lock per attack. A hunt catches anyone moving about inside, unless it finds a backdoor
+  //    planted earlier: then the backdoor is burned and the move goes through.
+  const found = d.kind === 'hunt' && inside && !hiding;
+  const evicted = found && !state.backdoor;
+  const stopped = hiding ? null : evicted || a.lock === defense;
 
-  // 3. Payoff from the current phase's matrix.
-  let payoff = row[di]!;
-
-  // 4. Knowledge bonus, using K from before this round.
-  if (arena.knowledge.bonusAttacks.includes(attack) && payoff > 0) {
-    payoff += Math.min(state.knowledge, arena.knowledge.bonusCap);
+  // 2. If not, the move does what its card says.
+  let { phase, files, intel, backdoor } = state;
+  let drained = 0;
+  if (stopped === false) {
+    if (a.enter) phase = 'inside';
+    files = Math.min(settings.files, files + filesTaken(a, intel));
+    intel = Math.min(arena.intelMax, intel + (a.intel ?? 0));
+    if (a.backdoor && !found) backdoor = true;
+    drained = Math.min(a.drain ?? 0, state.budget - d.cost);
   }
 
-  // 5. Action effects.
-  let phase = state.phase;
-  let compromise = state.compromise;
-  let backdoor = state.backdoor;
-  let breached = false;
+  // 3. What the hunt did.
   let hunt: HuntResult | null = null;
-  let evicted = false;
-  let effectsApply = true;
-  if (outside) {
-    if (arena.breach.attacks.includes(attack) && payoff > 0) {
-      breached = rng() < Math.min(payoff / arena.breach.divisor, arena.breach.cap);
-      if (breached) phase = 'inside';
-    }
-    // A hunt with nobody inside reads exactly like one that missed a dormant intruder (s9).
-    if (defense === arena.hunt.defender) hunt = 'nothing-found';
-  } else if (defense === arena.hunt.defender) {
-    if (isLayLow) {
-      hunt = 'nothing-found';
-    } else {
-      effectsApply = false;
-      if (backdoor && attack !== arena.persist) {
-        hunt = 'backdoor-burned';
-        backdoor = false;
-      } else {
-        hunt = 'evicted';
-        evicted = true;
-        phase = 'outside';
-        backdoor = false;
-      }
-    }
-  }
-  if (effectsApply) {
-    if (payoff > 0) compromise += payoff * (arena.damage[attack] ?? 0);
-    if (!outside && attack === arena.persist) backdoor = true;
-  }
-  compromise = clamp(compromise, 0, 100);
-
-  // 6. Knowledge.
-  let knowledge = state.knowledge;
-  if (effectsApply && arena.knowledge.gainAttacks.includes(attack) && payoff > 0) knowledge += 1;
-  if (outside && arena.knowledge.reduceDefenders.includes(defense)) knowledge -= 1;
-  if (evicted) knowledge -= 1;
-  knowledge = clamp(knowledge, 0, arena.knowledge.max);
-
-  // 7. Risk. Lay Low is fixed; otherwise base x defender multiplier, +noisy failure, +eviction, x difficulty.
-  let riskDelta: number;
-  if (isLayLow) {
-    riskDelta = arena.layLow.risk;
-  } else {
-    riskDelta = attacker.baseRisk * riskMultiplier(arena, attack, defense);
-    if (payoff <= 0) riskDelta += arena.noisyFailureRisk;
-    if (evicted) riskDelta += arena.hunt.evictRisk;
-    riskDelta *= settings.riskScale;
-  }
-  const risk = clamp(state.risk + riskDelta, 0, 100);
-
-  // 8. Caught check: one roll once R reaches the threshold.
-  let caughtChance = 0;
-  let caught = false;
-  if (risk >= settings.threshold) {
-    caughtChance = settings.threshold >= 100 ? 1 : (risk - settings.threshold) / (100 - settings.threshold);
-    caught = caughtChance >= 1 || (caughtChance > 0 && rng() < caughtChance);
+  if (d.kind === 'hunt') {
+    hunt = evicted ? 'evicted' : found ? 'backdoor-burned' : 'nothing-found';
+    if (evicted) phase = 'outside';
+    if (found) backdoor = false;
   }
 
-  // 9. Win checks. A breach-to-100 in the same round as a catch goes to the attacker.
+  // 4. Trace: printed on the card, +1 if stopped, +1 if watched. Hiding cools it.
+  const traceParts: TracePart[] = [];
+  if (hiding) traceParts.push({ why: 'cooled', n: -Math.min(state.trace, -a.trace) });
+  else {
+    traceParts.push({ why: 'move', n: a.trace });
+    if (stopped) traceParts.push({ why: 'stopped', n: arena.stoppedTrace });
+    if (d.kind === 'watch') traceParts.push({ why: 'watched', n: arena.watchedTrace });
+  }
+  const traceDelta = traceParts.reduce((s, p) => s + p.n, 0);
+  const trace = clamp(state.trace + traceDelta, 0, settings.trace);
+
+  // 5. Defender pays, loses what was flooded, then earns the round's income.
+  const budget = Math.min(arena.budgetMax, state.budget - d.cost - drained + arena.income);
+
+  // 6. Who won? All the files beats being caught in the same round: the data is already gone.
   let winner: GameState['winner'] = null;
   let reason: GameState['reason'] = null;
-  if (compromise >= 100) [winner, reason] = ['attacker', 'breach'];
-  else if (caught) [winner, reason] = ['defender', 'caught'];
+  if (files >= settings.files) [winner, reason] = ['attacker', 'stolen'];
+  else if (trace >= settings.trace) [winner, reason] = ['defender', 'caught'];
   else if (state.round >= settings.rounds) [winner, reason] = ['defender', 'timeout'];
 
   return {
-    state: { round: state.round + 1, phase, compromise, risk, knowledge, backdoor, budget, winner, reason },
+    state: { round: state.round + 1, phase, files, trace, intel, backdoor, budget, winner, reason },
     result: {
-      round: state.round,
-      phaseBefore: state.phase,
-      attack,
-      defensePicked,
-      defense,
-      payoff,
-      breached,
-      hunt,
-      compromiseDelta: compromise - state.compromise,
-      riskDelta: risk - state.risk,
-      knowledgeDelta: knowledge - state.knowledge,
-      caughtChance,
-      caught,
-      blocked: isLayLow ? null : payoff <= 0,
-      attackSeen: arena.detectors.includes(defense),
+      round: state.round, phaseBefore: state.phase, attack, defense, stopped,
+      entered: !inside && phase === 'inside', hunt,
+      filesDelta: files - state.files, traceParts, traceDelta, intelDelta: intel - state.intel, drained,
+      // You see an attack when you stop it, when you are watching, or when it floods you.
+      attackSeen: stopped === true || d.kind === 'watch' || drained > 0,
     },
   };
 }

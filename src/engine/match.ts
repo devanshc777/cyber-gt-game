@@ -10,7 +10,7 @@ export function playMatch(arena: Arena, st: Settings, att: AttackerCpu, def: Def
   while (!state.winner) {
     const a = att(attackerView(state, history), rng);
     const d = def(defenderView(state, history), rng);
-    const out = resolveRound(arena, st, state, a, d, rng);
+    const out = resolveRound(arena, st, state, a, d);
     history.push(out.result);
     state = out.state;
   }
