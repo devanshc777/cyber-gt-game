@@ -1,5 +1,8 @@
 # ATTACKER // DEFENDER: the whole project, explained
 
+> **Describes rules v2** (tag `v2-kill-chain`), the version the live site ran until the 2026-12-30 rework.
+> Current rules: [GAME-SPEC.md](GAME-SPEC.md). What changed and why: [CLARITY-REWORK.md](CLARITY-REWORK.md).
+
 Short version plus the deep strategy and game-theory walk-through: [STRATEGY-EXPLAINER.md](STRATEGY-EXPLAINER.md).
 
 A plain-language guide to everything in this project: the cybersecurity ideas the game is built on, the game

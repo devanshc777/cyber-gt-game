@@ -1,5 +1,8 @@
 # Strategy and game theory: the short version and the deep version
 
+> **Describes rules v2** (tag `v2-kill-chain`), the version the live site ran until the 2026-12-30 rework.
+> Current rules: [GAME-SPEC.md](GAME-SPEC.md). What changed and why: [CLARITY-REWORK.md](CLARITY-REWORK.md).
+
 Companion to [PROJECT-GUIDE.md](PROJECT-GUIDE.md), which has the full glossary and future scope.
 
 - **Part A** is the project on one page.
