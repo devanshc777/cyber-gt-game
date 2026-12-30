@@ -1,84 +1,95 @@
-// Player-facing text for actions and outcomes. Rules text lives in docs/GAME-SPEC.md; this is the short form.
-// Working copy: the game name and menu wording are Devansh's call (ROADMAP open decision 5).
+// Player-facing text. Rules text lives in docs/GAME-SPEC.md; this is the short form.
+// Working copy: the game name and wording are Devansh's call.
+import { website as arena } from '../engine/arenas/website';
 
 export const TITLE = 'ATTACKER // DEFENDER';
 export const SUBTITLE = 'a game-theory security duel';
 
-export const ACTION_BLURB: Record<string, string> = {
-  A1: 'Map open ports. Raises your Knowledge.',
-  A3: 'Hammer the login. Can breach. Loud.',
-  A4: 'Exploit the web form. Can breach. Knowledge helps.',
-  A5: 'Flood the service. Damage from outside, very loud.',
-  A6: 'Email a staff member. Can breach. Only Training stops it.',
-  A2: 'Listen on the inside network. Raises Knowledge.',
-  A8: 'Steal data. Your main source of Compromise.',
-  A9: 'Plant a backdoor. Survives one eviction.',
-  A7: 'Do nothing. Risk cools by 10. A hunt cannot find you.',
-  D1: 'Watch the network. Reveals the attack and phase. Raises their risk.',
-  D2: 'Patch the web app. Stops SQL injection.',
-  D3: 'Throttle logins and traffic. Stops brute force and DoS.',
-  D4: 'Encrypt traffic. Stops sniffing, weakens exfiltration.',
-  D5: 'Close ports, filter egress. Cuts recon.',
-  D6: 'Train the staff. Stops phishing.',
-  D7: 'Hunt for intruders. Evicts an active one inside.',
-  D8: 'Spend nothing. The server is exposed.',
+/** What a move does if nothing stops it. A few words: the card has no room for more, and neither has the player. */
+export const DOES: Record<string, string> = {
+  A6: 'Get inside, quietly',
+  A4: 'Get inside and grab 1 file',
+  A3: 'Get inside and gain 1 intel',
+  A1: 'Gain 2 intel: bigger steals later',
+  A5: 'Drain 2 of their budget',
+  A8: 'Steal files',
+  A2: 'Gain 1 intel: bigger steals later',
+  A9: 'The next hunt finds this, not you',
+  A7: 'Hunts miss you',
+  D6: 'Staff ignore the bait',
+  D2: 'The web form is locked down',
+  D3: 'Passwords alone are not enough',
+  D5: 'Ports closed, floods filtered',
+  D4: 'Copied files are useless',
+  D1: 'See their move. +2 trace on it',
+  D7: 'Throw out anyone moving inside',
+  D8: 'Bank this round\'s budget',
 };
 
-export const REASON_TEXT = {
-  breach: 'Compromise reached 100. The server is lost.',
-  caught: 'The attacker was traced and caught.',
-  timeout: 'The defender held out for 20 rounds.',
-} as const;
-
-// --- Teaching copy (draft wording; edit freely). One idea per line, plain words, numbers where they matter. ---
+/** The real-world idea behind each move, for the how-to-play sheet. */
+export const REAL: Record<string, string> = {
+  A6: 'A fake email gets a member of staff to hand over their login.',
+  A4: 'Database commands typed into a web form that does not check its input.',
+  A3: 'Trying password after password until one works.',
+  A1: 'Checking which doors a network has open before touching any.',
+  A5: 'Drowning a service in traffic so the team is busy keeping it up.',
+  A8: 'Copying data out of the network.',
+  A2: 'Listening to unencrypted traffic inside the network.',
+  A9: 'Leaving a second way in, in case the first is found.',
+  D6: 'People who know the trick do not click.',
+  D2: 'A filter in front of the website that drops malicious input.',
+  D3: 'A second check, such as a phone code, on every login.',
+  D5: 'Closes unused ports and limits floods of traffic.',
+  D4: 'Scrambled data is worth nothing to a thief.',
+  D1: 'Watching the logs live: it stops nothing, but it sees everything.',
+  D7: 'Searching your own network for someone already in it.',
+};
 
 /** What each meter means, shown when the player taps its "?". */
 export const HELP: Record<string, string> = {
-  ROUND: 'There are 20 rounds. If the attacker has not won by the end, the defender wins.',
-  POSITION: 'OUTSIDE: you are at the door. INSIDE: you broke in, and now you can steal data. Phishing, SQL Injection or Brute Force can get you in. Port Scan cannot.',
-  COMPROMISE: 'How much data has been stolen. At 100 the attacker wins.',
-  RISK: 'How much noise you have made. Past the trace line, every round you might get caught. Lay Low cools it by 10.',
-  KNOWLEDGE: 'What you know about the target. Each point makes SQL Injection, Brute Force and Exfiltrate stronger (up to +3). Port Scan and Packet Sniffing raise it.',
-  BUDGET: 'Your money for the whole match. Defences cost 1 or 2. It never refills. Idle is free.',
-  SUSPICION: 'Your best guess that the attacker is already inside, from the clues so far.',
+  CLOCK: 'Twelve half-hour rounds, midnight to 6 AM. If the attacker has not finished by dawn, the defender wins.',
+  FILES: 'Files stolen so far. The attacker wins at 9. A clean steal takes 3, plus 1 for each intel.',
+  TRACE: 'Evidence against the attacker. Every move adds the number on its card, +1 if it was stopped, +2 if Monitoring was on. When it is full, the attacker is caught. Lay Low takes 3 off.',
+  INTEL: 'What the attacker knows about the network, up to 2. Each point adds 1 file to every steal.',
+  BUDGET: 'Spent on defences. The defender earns 1 every round and can hold 4.',
+  INSIDE: 'How likely it is that the attacker is inside, worked out from what you have seen: how the trace moved, whether files left, what your hunts found.',
 };
 
-export interface Slide { icons: string[]; title: string; lines: string[] }
+export interface Slide { kind: 'goal' | 'locks' | 'trace' | 'inside'; title: string; lines: string[] }
 
 export const BRIEFING: Record<'attacker' | 'defender', Slide[]> = {
   attacker: [
-    { icons: ['atk'], title: 'You are the attacker', lines: ['Your target: a website and its database.', 'Steal its data before the defender stops you.'] },
-    { icons: ['A6', 'D6'], title: 'Every round, both sides pick in secret', lines: ['You pick an attack. The defender picks a defence.', 'Then both are revealed. A good defence blocks a matching attack.'] },
-    { icons: ['net', 'web'], title: 'Step 1: get inside', lines: ['You start OUTSIDE the network.', 'Phishing, SQL Injection and Brute Force can break you in. Each is a chance, not a sure thing.', 'The defender is not told when you get in.'] },
-    { icons: ['A1'], title: 'Knowledge makes you stronger', lines: ['Port Scan teaches you about the target. It never gets you in by itself.', 'Each point of Knowledge makes SQL Injection and Brute Force more likely to land.'] },
-    { icons: ['A8', 'db'], title: 'Step 2: steal the data', lines: ['Once INSIDE, Exfiltrate raises Compromise.', 'Each steal is +10 to +30, bigger when their defence is weak. Every point of Knowledge adds +5 more, up to +15.', 'Compromise 100 = you win.'] },
-    { icons: ['D1'], title: 'Watch your Risk', lines: ['Every move makes noise and raises Risk. Blocked moves are extra loud.', 'Past the trace line, each round you might get caught.', 'Lay Low skips a turn and cools Risk by 10.'] },
-    { icons: ['D7', 'A9'], title: 'The defender can fight back', lines: ['Threat Hunt can find you inside and throw you back out.', 'Persist plants a backdoor, so one hunt cannot remove you.'] },
-    { icons: ['end-caught'], title: 'How you lose', lines: ['You get caught (Risk too high).', 'Or 20 rounds pass before Compromise hits 100.'] },
-    { icons: ['A7', 'A4'], title: 'Tips', lines: ['Mix your moves. A predictable attacker gets countered.', 'Scan once or twice, then try SQL Injection.', 'Lay Low before Risk reaches the line, not after.', 'Plant a backdoor before you start stealing.'] },
+    { kind: 'goal', title: 'Steal 9 files before dawn', lines: ['You have twelve rounds, midnight to 6 AM.', 'Get through one of three doors. Then empty the vault.'] },
+    { kind: 'locks', title: 'Every attack has one lock', lines: ['You both choose in secret. If they chose your lock, you are stopped. If not, it works.', 'There is no luck. The only unknown is them.'] },
+    { kind: 'trace', title: 'Every move leaves a trace', lines: ['The cost is on the card. +1 if you are stopped, +2 if they are monitoring.', 'Trace full: caught. Lay Low takes 3 off.'] },
+    { kind: 'inside', title: 'Inside, they can hunt you', lines: ['A Threat Hunt throws you out if you are moving.', 'It misses you if you Lay Low, and it finds a Backdoor instead of you.'] },
   ],
   defender: [
-    { icons: ['soc'], title: 'You are the defender', lines: ['You protect a website and its database.', 'Hold out for 20 rounds, or get the attacker caught.'] },
-    { icons: ['A6', 'D6'], title: 'Every round, both sides pick in secret', lines: ['You pick a defence. The attacker picks an attack.', 'Then both are revealed. The right defence blocks the matching attack.'] },
-    { icons: ['fw'], title: 'You are short on money', lines: ['Your budget covers the whole match. It never refills.', 'Defences cost 1 or 2. Idle is free.', 'You cannot afford to guard everything every round.'] },
-    { icons: ['staff'], title: 'You cannot see them', lines: ['The attacker starts outside. When they break in, you are not told.', 'Clues: IDS shows their move. A hunt that finds them. Compromise going up means data is leaving.', 'Suspicion is your best guess that they are inside.'] },
-    { icons: ['D6', 'D2', 'D3'], title: 'Block the ways in', lines: ['Training stops Phishing.', 'WAF / Patch stops SQL Injection.', 'Rate Limiting stops Brute Force and DoS.'] },
-    { icons: ['D7', 'D1'], title: 'Find them inside', lines: ['Threat Hunt throws out an attacker who is inside and active.', 'IDS reveals their move and makes them louder, so they get traced sooner.'] },
-    { icons: ['end-breach'], title: 'How you lose', lines: ['Compromise reaches 100: the data is gone.'] },
-    { icons: ['D1', 'D8'], title: 'Tips', lines: ['Do not spend everything early. Idle when nothing points at a threat.', 'Mix your defences. A predictable defender gets walked around.', 'When Compromise moves, they are inside: hunt.'] },
+    { kind: 'goal', title: 'Keep the vault until dawn', lines: ['Twelve rounds, midnight to 6 AM. Lose 9 files and it is over.', 'Hold out, or fill the trace meter and catch them.'] },
+    { kind: 'locks', title: 'Every attack has one lock', lines: ['You both choose in secret. Choose the right lock and the attack is stopped.', 'There is no luck. The only unknown is them.'] },
+    { kind: 'trace', title: 'You only see what you stop', lines: ['A quiet break-in is not announced. Watch the trace: its size is a clue.', 'Monitoring shows their move and adds 2 trace to it.'] },
+    { kind: 'inside', title: 'If they are inside, hunt', lines: ['A Threat Hunt throws out anyone moving. It finds nothing if they are hiding, or not there.', 'You earn 1 budget a round. A hunt costs 2, so choose when.'] },
   ],
 };
 
 /** Plain-language result: why it ended, and one thing to try next. */
 export const END_TEXT = {
   attacker: {
-    breach: { why: 'You stole enough data. Compromise hit 100.', next: 'Try a harder level, or play the defender to see the other side.' },
-    caught: { why: 'Your Risk got too high and the defender traced you.', next: 'Lay Low when Risk nears the trace line, and stop repeating moves that get blocked: blocked moves are extra loud.' },
-    timeout: { why: 'Time ran out before Compromise reached 100.', next: 'Break in earlier, then spend more rounds on Exfiltrate.' },
+    stolen: { head: 'THE VAULT IS EMPTY', why: 'You got all 9 files out.', next: 'Try a harder level, or sit on the other side of the desk.' },
+    caught: { head: 'CAUGHT', why: 'Your trace filled up.', next: 'Lay Low before you are close to the limit, and leave room for +1 if you are stopped.' },
+    timeout: { head: 'DAWN', why: 'The sun came up before you had 9 files.', next: 'Get in by 1 AM. A steal with 2 intel takes 5 files, so two of them nearly win it.' },
   },
   defender: {
-    breach: { why: 'The attacker stole enough data.', next: 'When Compromise starts rising, they are inside: Threat Hunt throws them out. Training, WAF and Rate Limiting block the three ways in.' },
-    caught: { why: 'You got the attacker traced and caught.', next: 'Every IDS round made their moves louder. Try a harder level.' },
-    timeout: { why: 'You held out for all 20 rounds.', next: 'Try a harder level: less budget, a smarter attacker.' },
+    stolen: { head: 'THE VAULT IS EMPTY', why: 'They got all 9 files out.', next: 'When files leave, they are inside. Encryption stops the next steal; a hunt throws them out.' },
+    caught: { head: 'CAUGHT', why: 'The trace filled up and you had them.', next: 'Try a harder level, or see how it feels from the street.' },
+    timeout: { head: 'DAWN', why: 'You held the vault until 6 AM.', next: 'Try a harder level: less budget, and an attacker that plays the equilibrium.' },
   },
 } as const;
+
+export const nameOf = (id: string) => [...arena.attackers, ...arena.defenders].find((x) => x.id === id)!.name;
+
+/** Round n as a time of night: round 1 is midnight, one round is half an hour. */
+export function clock(round: number): string {
+  const m = (round - 1) * 30;
+  return `${Math.floor(m / 60) || 12}:${m % 60 ? '30' : '00'} AM`;
+}

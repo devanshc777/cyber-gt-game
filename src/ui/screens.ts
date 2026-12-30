@@ -1,11 +1,10 @@
 import { website as arena } from '../engine/arenas/website';
 import type { Difficulty, Role } from '../engine/types';
 import type { CpuKind } from '../engine/cpu';
-import { END_TEXT, REASON_TEXT, SUBTITLE, TITLE } from './copy';
-import { turningPoint } from './guide';
-import { website as arenaData } from '../engine/arenas/website';
+import { solved } from '../engine/solve';
+import { END_TEXT, SUBTITLE, TITLE, clock, nameOf } from './copy';
 import type { MatchEnd, MatchSetup } from './match';
-import { art } from './topology';
+import { art } from './scene';
 
 const BOOT = [
   'BIOS 1.0 .......... ok',
@@ -33,16 +32,16 @@ export const LEVEL_SETUP: Record<Level, { settings: Difficulty; cpu: CpuKind }> 
 
 const DIFF_TEXT: Record<Role, Record<Level, string>> = {
   attacker: {
-    easy: 'Trace line at 50, risk x0.75. The defender guesses at random.',
-    normal: 'Trace line at 40. The defender counters what it has seen.',
-    hard: 'Trace line at 30, risk x1.25. The defender solves the game each round.',
-    learned: 'Normal rules. The defender learned its play over 20,000 self-play games.',
+    easy: 'Room for 14 trace. The defender guesses at random.',
+    normal: 'Room for 12 trace. The defender learns what you repeat.',
+    hard: 'Room for 10 trace. The defender plays the equilibrium: no habit to exploit.',
+    learned: 'Normal rules. The defender taught itself by playing itself.',
   },
   defender: {
-    easy: 'Budget 26. The attacker half-guesses.',
-    normal: 'Budget 20. The attacker counters what it has learned.',
-    hard: 'Budget 14. The attacker solves the game each round.',
-    learned: 'Normal rules. The attacker learned its play over 20,000 self-play games.',
+    easy: 'Start with 4 budget. The attacker is careless.',
+    normal: 'Start with 2 budget. The attacker learns what you repeat.',
+    hard: 'Start with 1 budget. The attacker plays the equilibrium: no habit to exploit.',
+    learned: 'Normal rules. The attacker taught itself by playing itself.',
   },
 };
 
@@ -86,19 +85,19 @@ export function menu(root: HTMLElement, onStart: (s: MatchSetup) => void, onAnal
       <div class="win"><div class="bar"><span>new_game.exe</span></div><div class="body">
         <p class="step-label">1. CHOOSE YOUR BATTLEGROUND</p>
         <div class="choices" id="arenas">
-          <button class="card" data-v="website"><span class="pics"><img class="wide" src="${art('card-website')}" alt=""></span><b>${arena.name.toUpperCase()}</b><small>A web app, its database and the staff who run it.</small></button>
+          <button class="card" data-v="website"><span class="pics"><img class="wide" src="${art('card-website')}" alt=""></span><b>${arena.name.toUpperCase()}</b><small>One night, three doors, nine files.</small></button>
           ${SOON.map((s) => `<button class="card soon" disabled><span class="pics">${s.icons.map((i) => `<img src="${art(i)}" alt="">`).join('')}</span><b>${s.name} <span class="tag">COMING SOON</span></b><small>${s.blurb}</small></button>`).join('')}
         </div>
         <div id="role-step" hidden>
           <p class="step-label" style="margin-top:18px">2. CHOOSE YOUR SIDE</p>
           <div class="choices two" id="roles">
-            <button class="card" data-v="attacker"><span class="pics"><img src="${art('atk')}" alt=""></span><b>ATTACKER</b><small>Break in and steal the data. Short on time, and every move makes noise.</small></button>
-            <button class="card" data-v="defender"><span class="pics"><img src="${art('soc')}" alt=""></span><b>DEFENDER</b><small>Keep them out for 20 rounds. Short on money, and you cannot see them.</small></button>
+            <button class="card" data-v="attacker"><span class="pics"><img src="${art('atk')}" alt=""></span><b>ATTACKER</b><small>Break in and steal the files. Every move leaves a trace.</small></button>
+            <button class="card" data-v="defender"><span class="pics"><img src="${art('soc')}" alt=""></span><b>DEFENDER</b><small>Keep the vault until dawn. Short on budget, and you cannot see them.</small></button>
           </div>
         </div>
         <div id="diff-step" hidden>
           <p class="step-label" style="margin-top:18px">3. PLAY AGAINST COMPUTER</p>
-          <div class="choices" id="diffs"></div>
+          <div class="choices four" id="diffs"></div>
         </div>
         <div style="margin-top:18px"><button class="btn primary" id="start" disabled>START</button></div>
       </div></div>
@@ -136,6 +135,7 @@ export function menu(root: HTMLElement, onStart: (s: MatchSetup) => void, onAnal
     pick.difficulty = c.dataset.v as Level;
     select($('diffs'), pick.difficulty);
     ready();
+    $('start').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   // Attacker Easy faces a defender that picks at random: a newcomer can win it (his call 2026-10-30, SPEC-CHANGES).
   const cpuFor = (r: Role, l: Level): CpuKind => (r === 'attacker' && l === 'easy' ? 'random' : LEVEL_SETUP[l].cpu);
@@ -144,35 +144,59 @@ export function menu(root: HTMLElement, onStart: (s: MatchSetup) => void, onAnal
   $('back').addEventListener('click', onBack);
 }
 
-const nm = (id: string) => [...arena.attackers, ...arena.defenders].find((x) => x.id === id)!.name;
+const END_PIC = { stolen: 'end-breach', caught: 'end-caught', timeout: 'end-timeout' } as const;
 
-const END_PIC = { breach: 'end-breach', caught: 'end-caught', timeout: 'end-timeout' } as const;
+/** The night as one picture: both moves each round, and the attacker's chance of winning under perfect play. */
+function replay(e: MatchEnd): { svg: string; text: string } {
+  const st = arena.settings[e.setup.role][e.setup.difficulty];
+  const sol = solved(arena, st);
+  const odds = e.states.map((s) => 100 * Math.max(0, sol.value(s)));
+  const n = e.history.length, W = 980, L = 92, step = (W - L - 10) / Math.max(n, 6), H = 250, top = 48, bottom = 170;
+  const x = (i: number) => L + i * step, y = (p: number) => bottom - ((bottom - top) * p) / 100;
+  let key = 0;
+  e.history.forEach((_, i) => { if (Math.abs(odds[i + 1]! - odds[i]!) > Math.abs(odds[key + 1]! - odds[key]!)) key = i; });
+  const cols = e.history.map((r, i) => {
+    const cx = x(i) + step / 2;
+    return `${i === key ? `<rect class="key" x="${x(i)}" y="0" width="${step}" height="${H}"/>` : ''}
+      <text x="${cx}" y="12">${clock(r.round).replace(' AM', '')}</text>
+      <image href="${art(r.attack)}" x="${cx - 14}" y="16" width="28" height="28"><title>${nameOf(r.attack)}</title></image>
+      <image href="${art(r.defense)}" x="${cx - 14}" y="180" width="28" height="28"><title>${nameOf(r.defense)}</title></image>
+      ${r.stopped ? `<rect class="stopped" x="${cx - 17}" y="177" width="34" height="34"/>` : ''}
+      <text x="${cx}" y="226">${r.hunt === 'evicted' ? 'thrown out' : r.stopped ? 'stopped' : r.entered ? 'got in' : r.filesDelta ? `${r.filesDelta} files` : r.stopped === null ? 'hid' : ''}</text>
+      <text x="${cx}" y="242">${r.traceDelta > 0 ? '+' : ''}${r.traceDelta} trace</text>`;
+  }).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Both moves each round and the attacker's chance of winning">
+    ${cols}<line class="mid" x1="${L}" x2="${W - 10}" y1="${y(50)}" y2="${y(50)}"/>
+    <text x="44" y="34" class="big">ATTACK</text><text x="44" y="198" class="big">DEFENCE</text>
+    <text x="44" y="${y(100) + 12}">thief wins</text><text x="44" y="${y(50) + 4}">even</text><text x="44" y="${y(0)}">guard wins</text>
+    <polyline class="line" points="${odds.map((p, i) => `${x(i)},${y(p)}`).join(' ')}"/>
+    ${odds.map((p, i) => `<circle class="dot" cx="${x(i)}" cy="${y(p)}" r="4"><title>${Math.round(p)}%</title></circle>`).join('')}</svg>`;
+  const k = e.history[key]!;
+  const what = k.hunt === 'evicted' ? `a Threat Hunt caught ${nameOf(k.attack)} inside`
+    : k.stopped ? `${nameOf(k.defense)} stopped ${nameOf(k.attack)}`
+      : k.stopped === null ? `the attacker lay low while the defender played ${nameOf(k.defense)}` : `${nameOf(k.attack)} went through against ${nameOf(k.defense)}`;
+  const text = `<b>The round that decided it: ${clock(k.round)}.</b> ${what[0]!.toUpperCase()}${what.slice(1)}. The attacker's chance went from ${Math.round(odds[key]!)}% to ${Math.round(odds[key + 1]!)}%.`;
+  return { svg, text };
+}
 
-/** Result plus the full reveal: every round, both moves, now that the game is over. */
+/** Result, then the whole night with nothing hidden. */
 export function endScreen(root: HTMLElement, e: MatchEnd, again: () => void, toMenu: () => void, onAnalysis: () => void) {
   const won = e.final.winner === e.setup.role;
   const text = END_TEXT[e.setup.role][e.final.reason!];
-  const point = turningPoint(e.setup.role, arenaData.settings[e.setup.role][e.setup.difficulty], e.history, e.final.reason!);
-  const rows = e.history.map((r) => `<tr>
-    <td>${r.round}</td><td>${r.phaseBefore}</td><td>${nm(r.attack)}</td>
-    <td>${nm(r.defense)}${r.defense !== r.defensePicked ? ' (broke)' : ''}</td>
-    <td>${r.blocked === null ? '·' : r.blocked ? 'blocked' : 'landed'}${r.breached ? ', BREACH' : ''}${r.hunt ? `, ${r.hunt}` : ''}</td>
-    <td>${r.compromiseDelta ? `+${r.compromiseDelta}` : ''}</td><td>${r.riskDelta > 0 ? '+' : ''}${+r.riskDelta.toFixed(2)}</td>
-    <td>${r.attackSeen ? 'yes' : '<span class="reveal-hidden">no</span>'}</td></tr>`).join('');
+  const night = replay(e);
   root.innerHTML = `
     <div class="end-card win"><div class="body">
-    <img class="end-scene" src="${art(END_PIC[e.final.reason!])}" alt=""><div class="end-head"><h1>${won ? 'YOU WIN' : 'YOU LOSE'}</h1><span class="tag ${won ? 'net' : 'alert'}">${e.final.reason!.toUpperCase()}</span></div>
-    <p class="end-why"><b>${text.why}</b></p>
-    ${point ? `<p>${point}</p>` : ''}
-    <p class="end-next"><b>Next time:</b> ${text.next}</p>
-    <p class="note">Compromise ${e.final.compromise} · Risk ${+e.final.risk.toFixed(1)} · budget left ${e.final.budget} · ${e.history.length} rounds</p>
-    <div class="menu-foot" style="margin-bottom:18px">
-      <button class="btn primary" id="again">PLAY AGAIN</button><button class="btn" id="menu">MENU</button><button class="btn" id="an">ANALYSIS</button>
-    </div></div></div>
-    <details class="win reveal"><summary class="bar"><span>full_reveal.log: every round, both moves</span></summary><div class="body">
-      <p class="note">During play each side saw only its own information. Here is everything.</p>
-      <div style="overflow-x:auto"><table><thead><tr><th>R</th><th>PHASE</th><th>ATTACK</th><th>DEFENSE</th><th>RESULT</th><th>C</th><th>RISK</th><th>IDS SAW IT</th></tr></thead><tbody>${rows}</tbody></table></div>
-    </div></details>`;
+    <div class="end-split"><img class="end-scene" src="${art(END_PIC[e.final.reason!])}" alt=""><div>
+      <div class="end-head"><h1>${text.head}</h1><span class="tag ${won ? 'net' : 'alert'}">${won ? 'YOU WIN' : 'YOU LOSE'}</span></div>
+      <p class="end-why"><b>${text.why}</b></p>
+      <p>${night.text}</p>
+      <p class="end-next"><b>Next time:</b> ${text.next}</p>
+      <div class="menu-foot"><button class="btn primary" id="again">PLAY AGAIN</button><button class="btn" id="menu">MENU</button><button class="btn" id="an">ANALYSIS</button></div>
+    </div></div>
+    <p class="step-label" style="margin-top:20px">THE WHOLE NIGHT, NOTHING HIDDEN</p>
+    <div class="replay">${night.svg}</div>
+    <p class="note">The line is the attacker's chance of winning if both sides played perfectly from that point, worked out exactly from the rules.</p>
+    </div></div>`;
   root.querySelector('#again')!.addEventListener('click', again);
   root.querySelector('#menu')!.addEventListener('click', toMenu);
   root.querySelector('#an')!.addEventListener('click', onAnalysis);

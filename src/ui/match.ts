@@ -1,216 +1,221 @@
 import { website as arena } from '../engine/arenas/website';
-import { affordable, attackerOptions, newGame, resolveRound } from '../engine/engine';
-import { attackerView, defenderView, insideBelief, makeAttackerCpu, makeDefenderCpu, type CpuKind } from '../engine/cpu';
+import { affordable, attackerOptions, filesTaken, newGame, resolveRound } from '../engine/engine';
+import { attackerView, defenderRound, defenderView, hiddenStage, insideBelief, makeAttackerCpu, makeDefenderCpu, type CpuKind } from '../engine/cpu';
 import { makeRng } from '../engine/rng';
 import type { Difficulty, GameState, Role, RoundResult } from '../engine/types';
-import { ACTION_BLURB } from './copy';
-import { animate, art, topologySvg, type NodeId } from './topology';
-import { TOUR, attachHelp, moveNote, tip, tour } from './guide';
+import { DOES, clock, nameOf } from './copy';
+import { attachHelp, attackerVerdict, causes, defenderVerdict, preview, rulesSheet, stops } from './guide';
+import { Scene, art, type Look } from './scene';
 
 export interface MatchSetup { role: Role; difficulty: Difficulty; cpu: CpuKind; label: string }
-export interface MatchEnd { setup: MatchSetup; final: GameState; history: RoundResult[] }
+/** states[i] is the state before round i + 1; the last one is final. */
+export interface MatchEnd { setup: MatchSetup; final: GameState; history: RoundResult[]; states: GameState[] }
 
-const name = (id: string) => [...arena.attackers, ...arena.defenders].find((x) => x.id === id)!.name;
-const signed = (x: number) => (x > 0 ? `+${x}` : `${x}`);
-const fmt = (x: number) => (Number.isInteger(x) ? `${x}` : x.toFixed(1));
+const help = (k: string) => `<button class="q" data-help="${k}" aria-label="What is this?">?</button>`;
+const img = (id: string) => `<img src="${art(id)}" alt="">`;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-// Last shown value per meter, so a re-render can slide each bar from where it was and flag what changed.
-const shown = new Map<string, { value: string; fill: number }>();
-
-function meter(label: string, value: string, fill?: number, opts: { hot?: boolean; mark?: number; right?: string } = {}) {
-  const before = shown.get(label);
-  const to = Math.min(100, fill ?? 0);
-  shown.set(label, { value, fill: to });
-  const bar = fill === undefined ? '' : `<div class="bar-track"><div class="bar-fill${opts.hot ? ' hot' : ''}" style="width:${before?.fill ?? to}%" data-w="${to}"></div>${opts.mark === undefined ? '' : `<div class="bar-mark" style="left:${opts.mark}%"></div>`}</div>`;
-  const bump = before && before.value !== value ? ' bump' : '';
-  return `<div class="meter${bump}"><div class="k"><span>${label} <button class="q" data-help="${label}" aria-label="What is ${label.toLowerCase()}?">?</button></span><span>${opts.right ?? ''}</span></div><div class="v">${value}</div>${bar}</div>`;
-}
-
-/** Restart a one-shot CSS animation on an element whose content just changed. */
-function replay(e: HTMLElement, cls: string) {
-  e.classList.remove(cls);
-  void e.offsetWidth;
-  e.classList.add(cls);
-}
+/** A row of countable pips. `ghost` marks what the hovered move would add. */
+const pips = (total: number, on: number, cls: string) =>
+  `<span class="pips ${cls}" data-on="${on}">${Array.from({ length: total }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
 export function startMatch(root: HTMLElement, setup: MatchSetup, onEnd: (e: MatchEnd) => void, onQuit: () => void) {
-  const st = arena.settings[setup.role][setup.difficulty];
+  const { role } = setup;
+  const st = arena.settings[role][setup.difficulty];
   const rng = makeRng((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0);
-  const cpuAtt = setup.role === 'defender' ? makeAttackerCpu(setup.cpu, arena, st) : null;
-  const cpuDef = setup.role === 'attacker' ? makeDefenderCpu(setup.cpu, arena, st) : null;
+  const cpuAtt = role === 'defender' ? makeAttackerCpu(setup.cpu, arena, st) : null;
+  const cpuDef = role === 'attacker' ? makeDefenderCpu(setup.cpu, arena, st) : null;
   let state = newGame(st);
-  const history: RoundResult[] = [];
-  const lines: string[] = [];
+  const history: RoundResult[] = [], states: GameState[] = [state];
   let busy = false;
-  shown.clear();
+  let hiding = false;
 
+  document.body.className = role === 'attacker' ? 'dark' : 'light';
   root.innerHTML = `
-    <div class="stage">
+    <div class="stage" data-role="${role}">
       <div class="top-row">
-        <h2>YOU ARE THE ${setup.role.toUpperCase()}</h2>
-        <span class="menu-foot" style="margin:0"><span class="tag">${setup.label} CPU</span><button class="btn" id="help">? HOW TO PLAY</button><button class="btn" id="quit">QUIT</button></span>
+        <h2>${role === 'attacker' ? 'YOU ARE BREAKING IN' : 'YOU ARE ON GUARD'}</h2>
+        <div class="night" id="night"></div>
+        <span class="menu-foot" style="margin:0"><button class="btn" id="help">? RULES</button><button class="btn" id="quit">QUIT</button></span>
       </div>
-      <div class="win status"><div class="body"><div class="hud" id="hud"></div></div></div>
-      <div class="win topo"><div class="bar"><span>topology.pkt</span></div><div class="body">${topologySvg()}</div></div>
-      <div class="report" id="report"><h3>ROUND 1</h3>${setup.role === 'attacker'
-        ? 'You start outside. Break in, then steal data until Compromise hits 100. Keep Risk under the trace line.'
-        : 'The attacker starts outside. You will not be told when they get in. Hold out 20 rounds or get them caught.'}</div>
-      <div class="step-label">CHOOSE YOUR MOVE</div>
+      <div class="race" id="race"></div>
+      <div class="scene-wrap" id="scene"></div>
+      <div class="reveal" id="reveal" aria-live="polite"></div>
+      <p class="hint" id="hint"></p>
       <div class="actions" id="actions"></div>
-      <details class="win log-box"><summary class="bar"><span>round_log.txt</span></summary><div class="body"><div class="log" id="log"></div></div></details>
     </div>`;
-  const svg = root.querySelector('svg')! as SVGSVGElement;
   const $ = (id: string) => root.querySelector(`#${id}`)! as HTMLElement;
+  const scene = new Scene($('scene'), role);
 
-  function renderHud() {
+  /** What this seat may see of a state. */
+  const look = (s: GameState, h: RoundResult[], hid: boolean): Look => {
+    if (role === 'attacker') return { place: s.phase, files: s.files, hiding: hid, backdoor: s.backdoor };
+    const p = insideBelief(arena, st, defenderView(s, h));
+    return { place: p > 0.999 ? 'inside' : p < 0.001 ? 'outside' : p, files: s.files, hiding: false, backdoor: false };
+  };
+
+  function renderNight() {
     const t = Math.min(state.round, st.rounds);
-    if (setup.role === 'attacker') {
-      $('hud').innerHTML = [
-        meter('ROUND', `${t} / ${st.rounds}`),
-        meter('POSITION', state.phase === 'inside' ? `INSIDE${state.backdoor ? ' + BACKDOOR' : ''}` : 'OUTSIDE'),
-        meter('COMPROMISE', fmt(state.compromise), state.compromise, { hot: true }),
-        meter('RISK', fmt(state.risk), state.risk, { mark: st.threshold, right: `trace at ${st.threshold}`, hot: state.risk >= st.threshold }),
-        meter('KNOWLEDGE', `${state.knowledge} / 5`, state.knowledge * 20),
-      ].join('');
-      slideBars();
-    } else {
-      const b = insideBelief(defenderView(state, history));
-      $('hud').innerHTML = [
-        meter('ROUND', `${t} / ${st.rounds}`),
-        meter('BUDGET', `${state.budget}`, (100 * state.budget) / st.budget),
-        meter('COMPROMISE', fmt(state.compromise), state.compromise, { hot: true }),
-        meter('SUSPICION', `${Math.round(b * 100)}%`, b * 100),
-      ].join('');
-      slideBars();
+    $('night').innerHTML = `<b>${clock(t)}</b><span class="hours">${Array.from({ length: st.rounds }, (_, i) => `<i class="${i + 1 < t ? 'past' : i + 1 === t ? 'now' : ''}"></i>`).join('')}</span><small>${st.rounds - t + 1 === 1 ? 'last round' : `${st.rounds - t + 1} rounds to dawn`} ${help('CLOCK')}</small>`;
+  }
+
+  function renderRace(files = state.files, trace = state.trace) {
+    const mine = role === 'attacker';
+    $('race').innerHTML = `
+      <div class="track files"><div class="k"><b>FILES STOLEN</b> ${help('FILES')}<span>${files} &middot; ${mine ? 'you win' : 'they win'} at ${st.files}</span></div>${pips(st.files, files, 'files')}</div>
+      <div class="track trace"><div class="k"><b>TRACE</b> ${help('TRACE')}<span>${trace} &middot; ${mine ? 'caught' : 'you catch them'} at ${st.trace}</span></div>${pips(st.trace, trace, 'trace')}</div>
+      <div class="track small"><div class="k"><b>${mine ? 'THEIR BUDGET' : 'BUDGET'}</b> ${help('BUDGET')}</div>${pips(arena.budgetMax, state.budget, 'coin')}</div>
+      ${mine ? `<div class="track small"><div class="k"><b>INTEL</b> ${help('INTEL')}</div>${pips(arena.intelMax, state.intel, 'intel')}</div>` : ''}`;
+  }
+
+  /** Trace moves one named cause at a time, so the sum is never a mystery. */
+  async function countTrace(r: RoundResult, from: number) {
+    let at = from;
+    const chips = $('reveal').querySelectorAll<HTMLElement>('.cause');
+    const row = () => $('race').querySelectorAll('.pips.trace i');
+    for (const [i, p] of r.traceParts.entries()) {
+      chips[i]?.classList.add('in');
+      const step = Math.sign(p.n);
+      for (let k = 0; k < Math.abs(p.n); k++) {
+        if (step > 0) row()[at]?.classList.add('on', 'new');
+        else row()[at - 1]?.classList.remove('on');
+        at = Math.max(0, Math.min(st.trace, at + step));
+        await sleep(110);
+        if (!root.isConnected) return;
+      }
     }
   }
 
-  // Bars are drawn at last round's width, then set to the new one after a forced layout, so the transition runs.
-  // Not on a frame callback: a hidden or throttled tab skips those and the bar fell a round behind its number.
-  function slideBars() {
-    const hud = $('hud');
-    void hud.offsetWidth;
-    hud.querySelectorAll<HTMLElement>('.bar-fill').forEach((f) => (f.style.width = `${f.dataset.w}%`));
-  }
-
-  // Tips are a nudge, not a guide: always in the first two rounds, then about one round in three, never the same
-  // line twice running. They are simple heuristics on purpose and can be wrong; following them every round loses.
-  let lastTip = '';
-  function tipLine(text: string) {
-    const show = !state.winner && text !== lastTip && (history.length <= 2 || Math.random() < 0.35);
-    if (!show) return '';
-    lastTip = text;
-    return `<p class="tip-line"><b>TIP</b> ${text}</p>`;
-  }
-
   function renderActions() {
-    const ids = setup.role === 'attacker' ? attackerOptions(arena, state.phase) : arena.defenders.map((d) => d.id);
-    const ok = setup.role === 'defender' ? affordable(arena, state.budget) : ids;
+    const mine = role === 'attacker';
+    const ids = mine ? attackerOptions(arena, state.phase) : arena.defenders.map((d) => d.id);
+    const ok = mine ? ids : affordable(arena, state.budget);
+    $('actions').style.setProperty('--n', `${ids.length}`);
     $('actions').innerHTML = ids.map((id, i) => {
-      const meta = setup.role === 'attacker'
-        ? `risk ${arena.attackers.find((a) => a.id === id)!.baseRisk > 0 ? '+' : ''}${arena.attackers.find((a) => a.id === id)!.baseRisk}`
-        : `cost ${arena.defenders.find((d) => d.id === id)!.cost}`;
-      return `<button class="act" style="--i:${i}" data-id="${id}" ${ok.includes(id) && !state.winner ? '' : 'disabled'}><img src="${art(id)}" alt=""><b>${name(id)}<i>${meta}</i></b><small>${ACTION_BLURB[id]} <em>${moveNote(setup.role, id)}</em></small></button>`;
+      let foot: string, flag = '';
+      if (mine) {
+        const a = arena.attackers.find((x) => x.id === id)!;
+        const files = filesTaken(a, state.intel);
+        const locks = [...(a.lock ? [a.lock] : []), ...(state.phase === 'inside' && id !== arena.layLow ? [arena.hunt] : [])];
+        if (a.trace > 0 && state.trace + a.trace >= st.trace && state.files + files < st.files) flag = 'FILLS YOUR TRACE';
+        else if (files && state.files + files >= st.files) flag = 'WINS IF IT WORKS';
+        else if (a.trace > 0 && state.trace + a.trace + arena.stoppedTrace >= st.trace) flag = 'CAUGHT IF STOPPED';
+        foot = `<span class="num trace">${a.trace > 0 ? '+' : ''}${a.trace} trace</span>${files && id === 'A8' ? `<span class="num files">+${files} files</span>` : ''}<span class="stops">${locks.length ? `stopped by ${locks.map((l) => `<span>${img(l)}${nameOf(l)}</span>`).join('')}` : 'nothing stops it'}</span>`;
+      } else {
+        const d = arena.defenders.find((x) => x.id === id)!;
+        const s = stops(id);
+        foot = `<span class="num coin">${d.cost ? `${d.cost} budget` : 'free'}</span><span class="stops">${s.length ? `stops ${s.map((l) => `<span>${img(l)}${nameOf(l)}</span>`).join('')}` : d.kind === 'hunt' ? 'stops anything inside' : 'stops nothing'}</span>`;
+      }
+      const does = id === 'A8' ? `Steal ${filesTaken(arena.attackers.find((x) => x.id === id)!, state.intel)} files` : DOES[id]!;
+      return `<button class="act" style="--i:${i}" data-id="${id}" ${ok.includes(id) && !state.winner ? '' : 'disabled'}><kbd>${i + 1}</kbd>${img(id)}<b>${nameOf(id)}</b><span class="does">${does}</span>${foot}${flag ? `<em class="flag">${flag}</em>` : ''}</button>`;
     }).join('');
-    $('actions').querySelectorAll<HTMLButtonElement>('.act').forEach((b) => b.addEventListener('click', () => play(b.dataset.id!)));
+    $('hint').innerHTML = mine
+      ? state.phase === 'inside' ? '<b>You are inside.</b> Empty the vault, and watch for a hunt.' : '<b>You are outside.</b> Pick a door they have not locked.'
+      : '<b>Pick one.</b> What will they try next?';
   }
 
-  function attackerReport(r: RoundResult) {
-    const bits: string[] = [];
-    let tone = '';
-    if (r.hunt === 'evicted') { bits.push(`<b>Hunted.</b> They found you and threw you out. Back outside.`); tone = 'good'; }
-    else if (r.hunt === 'backdoor-burned') bits.push(`<b>Hunted.</b> Your backdoor took the hit; you are still inside.`);
-    // spec s9: the attacker feels a hunt only while inside
-    else if (r.hunt === 'nothing-found' && r.phaseBefore === 'inside') bits.push(`A hunt swept past. You stayed dormant and unseen.`);
-    else if (r.blocked === null) bits.push(`You laid low.`);
-    else if (r.blocked) { bits.push(`<b>${name(r.attack)} was blocked.</b> You do not know by what.`); tone = 'good'; }
-    else { bits.push(`<b>${name(r.attack)} landed.</b>`); tone = 'hit'; }
-    if (r.breached) bits.push(`<b>BREACH.</b> You are inside. They were not told.`);
-    if (r.compromiseDelta) bits.push(`Compromise ${signed(r.compromiseDelta)}.`);
-    bits.push(`Risk ${signed(+r.riskDelta.toFixed(2))}${r.blocked === null ? ' (laying low cools you down)' : r.blocked ? ' (failed attempts are loud)' : ''}.`);
-    if (r.knowledgeDelta) bits.push(`Knowledge ${signed(r.knowledgeDelta)}${r.knowledgeDelta > 0 ? ' (you learned more about the target)' : ''}.`);
-    if (r.caughtChance > 0) bits.push(`Trace chance this round: ${Math.round(r.caughtChance * 100)}%.`);
-    return { html: bits.join(' '), tone };
+  // Hovering or focusing a card previews it: words in the hint line, pips on the trace, the guarded spot in the scene.
+  function show(id: string | null) {
+    if (busy) return;
+    root.querySelectorAll('.pips i.ghost, .pips i.fade').forEach((p) => p.classList.remove('ghost', 'fade'));
+    if (role === 'defender') scene.guard(id);
+    if (!id) return;
+    $('hint').innerHTML = preview(role, id, state, st);
+    if (role !== 'attacker') return;
+    const a = arena.attackers.find((x) => x.id === id)!;
+    const mark = (cls: string, at: number, n: number, name: string) => {
+      const row = root.querySelectorAll(`.pips.${cls} i`);
+      for (let k = 0; k < Math.abs(n); k++) row[n > 0 ? at + k : at - 1 - k]?.classList.add(name);
+    };
+    mark('trace', state.trace, a.trace, a.trace > 0 ? 'ghost' : 'fade');
+    mark('files', state.files, filesTaken(a, state.intel), 'ghost');
   }
 
-  function defenderReport(r: RoundResult, belief: number) {
-    const bits: string[] = [];
-    let tone = '';
-    if (r.defense !== r.defensePicked) bits.push(`Out of budget: you idled.`);
-    else bits.push(`You ran ${name(r.defense)}.`);
-    if (r.attackSeen) bits.push(`<b>IDS: ${r.attack === 'A7' ? 'no attack traffic' : name(r.attack)}</b>, attacker is ${r.phaseBefore === 'inside' ? '<b>inside</b>' : 'outside'}.`);
-    else bits.push(`No visibility on the attacker this round.`);
-    if (r.hunt === 'evicted') { bits.push(`<b>Hunt hit: intruder evicted.</b>`); tone = 'good'; }
-    if (r.hunt === 'backdoor-burned') { bits.push(`<b>Hunt hit a backdoor</b> and burned it. The intruder is still in.`); tone = 'hit'; }
-    if (r.hunt === 'nothing-found') bits.push(`Hunt found nothing. Clean, or dormant?`);
-    if (r.compromiseDelta) { bits.push(`<b>Compromise ${signed(r.compromiseDelta)}.</b>`); tone = 'hit'; }
-    bits.push(`Suspicion now ${Math.round(belief * 100)}%.`);
-    return { html: bits.join(' '), tone };
+  /** Every attack that could have produced what the defender just saw. */
+  function fits(before: GameState, r: RoundResult): string[] {
+    const saw = JSON.stringify(defenderRound(r));
+    const { types } = hiddenStage(arena, st, defenderView(before, history.slice(0, -1)));
+    const ids = new Set(types.flatMap((t) => t.rows.filter((a) => {
+      const o = resolveRound(arena, st, { ...before, phase: t.h.phase, backdoor: t.h.backdoor, intel: t.h.intel }, a, r.defense);
+      return JSON.stringify(defenderRound(o.result)) === saw;
+    })));
+    return arena.attackers.map((a) => a.id).filter((a) => ids.has(a));
   }
 
   async function play(mine: string) {
     if (busy || state.winner) return;
+    show(null);
     busy = true;
-    $('actions').querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
-    const a = setup.role === 'attacker' ? mine : cpuAtt!(attackerView(state, history), rng);
-    const d = setup.role === 'defender' ? mine : cpuDef!(defenderView(state, history), rng);
-    const out = resolveRound(arena, st, state, a, d, rng);
-    history.push(out.result);
-    state = out.state;
-    const r = out.result;
+    root.querySelector('.stage')!.classList.add('busy');
+    root.querySelectorAll<HTMLButtonElement>('.act').forEach((b) => { b.disabled = true; b.classList.toggle('picked', b.dataset.id === mine); });
+    const a = role === 'attacker' ? mine : cpuAtt!(attackerView(state, history), rng);
+    const d = role === 'defender' ? mine : cpuDef!(defenderView(state, history), rng);
+    const before = state;
+    const lookBefore = look(before, history, hiding);
+    const { state: after, result: r } = resolveRound(arena, st, state, a, d);
+    history.push(r);
+    states.push(after);
+    state = after;
+    hiding = a === arena.layLow;
+    const lookAfter = look(after, history, hiding);
+    const seen = role === 'attacker' || r.attackSeen;
+    // Seeing the attack means knowing where it came from, so the scene starts from there.
+    const from: Look = role === 'defender' && seen ? { ...lookBefore, place: r.phaseBefore } : lookBefore;
 
-    const hit: NodeId[] = r.attack === 'A6' ? ['staff'] : r.attack === 'A8' || r.attack === 'A4' ? ['db'] : ['web'];
-    // only a hunt hit cancels an attack; an empty hunt outside leaves it alone (and the attacker never feels it)
-    const hunted = r.hunt === 'evicted' || r.hunt === 'backdoor-burned';
-    const landed = r.blocked === false && !hunted;
-    const felt = r.hunt === 'nothing-found' && r.phaseBefore === 'outside' ? null : r.hunt;
-    if (setup.role === 'attacker') {
-      await animate(svg, { attack: a, landed, defense: null, hit, foothold: state.phase === 'inside' ? 'yes' : 'no', backdoor: state.backdoor });
-      if (!svg.isConnected) return; // player left mid-animation
-      const rep = attackerReport(r);
-      $('report').className = `report ${rep.tone}`;
-      $('report').innerHTML = `<h3>ROUND ${r.round}</h3>${rep.html}${tipLine(tip('attacker', st, state, history, 0))}`;
-      replay($('report'), 'in');
-    } else {
-      const belief = insideBelief(defenderView(state, history));
-      await animate(svg, {
-        attack: r.attackSeen ? a : r.compromiseDelta > 0 && r.phaseBefore === 'inside' ? 'A8' : null,
-        landed: r.attackSeen ? landed : true, defense: r.defense, hit,
-        foothold: belief >= 1 ? 'yes' : belief > 0.3 ? 'unknown' : 'no', backdoor: false,
-      });
-      if (!svg.isConnected) return;
-      const rep = defenderReport(r, belief);
-      $('report').className = `report ${rep.tone}`;
-      $('report').innerHTML = `<h3>ROUND ${r.round}</h3>${rep.html}${tipLine(tip('defender', st, state, history, belief))}`;
-      replay($('report'), 'in');
-    }
-    heat();
-    lines.unshift(`<div>R${r.round} ${setup.role === 'attacker' ? `${name(a)}${r.blocked ? ' (blocked)' : ''}${r.breached ? ' BREACH' : ''}${felt ? ` [${felt}]` : ''}` : `${name(r.defense)}${r.attackSeen ? ` / saw ${name(a)}` : ''}${r.hunt ? ` [${r.hunt}]` : ''}`} · C ${fmt(state.compromise)}</div>`);
-    $('log').innerHTML = lines.join('');
-    renderHud();
+    const candidates = role === 'defender' && !seen ? fits(before, r) : [];
+    const v = role === 'attacker' ? attackerVerdict(r, after) : defenderVerdict(r, candidates);
+    const side = (who: string, id: string | null) => `<div class="card-flip ${who === 'YOU' ? 'you' : 'them'}"><small>${who}</small>${id ? `${img(id)}<b>${nameOf(id)}</b>` : '<span class="unseen">?</span><b>Not seen</b>'}</div>`;
+    const parts = seen ? causes(r) : r.traceDelta ? [{ n: r.traceDelta, why: 'unseen move' }] : [];
+    $('reveal').className = `reveal ${v.tone}`;
+    $('reveal').innerHTML = `${side('YOU', mine)}${side('THEM', role === 'attacker' ? d : seen ? a : null)}
+      <div class="verdict"><h3>${v.stamp}</h3><p>${v.text}${v.text.endsWith(':') ? ` <span class="fits">${candidates.map((x) => `<span>${img(x)}${nameOf(x)}</span>`).join('')}</span>` : ''}</p></div>
+      <div class="causes">${parts.map((p) => `<span class="cause"><b>${p.n > 0 ? '+' : ''}${p.n}</b> ${p.why}</span>`).join('')}${parts.length ? '<small>TRACE</small>' : ''}</div>`;
+    // on a phone the cards are below the fold: go back up to where it happens
+    if ($('race').getBoundingClientRect().top < 0) $('race').scrollIntoView({ behavior: 'smooth' });
+    await sleep(500);
+    await scene.play({ attack: seen ? a : null, defense: d, stopped: r.stopped === true, hunt: r.hunt, from, to: lookAfter });
+    if (!scene.svg.isConnected) return; // left mid-round
+    $('reveal').classList.add('done');
+    if (seen) await countTrace(r, before.trace);
+    else $('reveal').querySelectorAll('.cause').forEach((c) => c.classList.add('in'));
+    if (!scene.svg.isConnected) return;
+    renderRace();
+    renderNight();
+    root.querySelector('.stage')!.classList.remove('busy');
+    document.body.style.setProperty('--heat', `${Math.min(1, (state.phase === 'inside' && role === 'attacker' ? 0.2 : 0) + state.files / st.files)}`);
     busy = false;
     if (state.winner) {
-      $('actions').innerHTML = `<button class="btn primary" id="finish">SEE RESULT</button>`;
-      $('finish').addEventListener('click', () => onEnd({ setup, final: state, history }));
+      $('hint').innerHTML = '';
+      $('actions').innerHTML = '<button class="btn primary finish" id="finish">SEE HOW THE NIGHT WENT</button>';
+      $('finish').addEventListener('click', () => onEnd({ setup, final: state, history, states }));
+      $('finish').focus();
     } else renderActions();
   }
 
-  // The room reddens as the attack goes deeper: attacker plays on a dark board, defender on paper.
-  function heat() {
-    const h = setup.role === 'attacker'
-      ? (state.phase === 'inside' ? 0.3 : 0) + state.compromise / 140
-      : state.compromise / 100;
-    document.body.style.setProperty('--heat', `${Math.min(1, h)}`);
+  $('actions').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('.act');
+    if (b && !b.disabled) void play(b.dataset.id!);
+  });
+  for (const [on, off] of [['pointerover', 'pointerout'], ['focusin', 'focusout']] as const) {
+    $('actions').addEventListener(on, (e) => show((e.target as Element).closest<HTMLElement>('.act')?.dataset.id ?? null));
+    $('actions').addEventListener(off, () => show(null));
   }
-  document.body.className = setup.role === 'attacker' ? 'dark' : 'light';
-  heat();
-  renderHud();
-  renderActions();
-  attachHelp(root);
-  const key = `toured-${setup.role}`;
-  const seen = (() => { try { return localStorage.getItem(key); } catch { return '1'; } })();
-  const runTour = () => tour(root, TOUR[setup.role], () => { try { localStorage.setItem(key, '1'); } catch { /* private mode */ } });
-  $('help').addEventListener('click', runTour);
+  const key = (e: KeyboardEvent) => {
+    if (!scene.svg.isConnected) return removeEventListener('keydown', key);
+    if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    root.querySelectorAll<HTMLButtonElement>('.act')[+e.key - 1]?.click();
+  };
+  addEventListener('keydown', key);
+  $('help').addEventListener('click', () => rulesSheet(st));
   $('quit').addEventListener('click', onQuit);
-  if (!seen) setTimeout(runTour, 500);
+
+  renderNight();
+  renderRace();
+  renderActions();
+  scene.rest(look(state, history, false));
+  $('reveal').className = 'reveal quiet';
+  $('reveal').innerHTML = `<div class="verdict"><h3>MIDNIGHT</h3><p>${role === 'attacker'
+    ? `Get through a door, then take ${st.files} files before 6 AM. Fill your trace and you are caught.`
+    : `Someone is out there. Keep ${st.files} files safe until 6 AM. You see them only when you stop them or watch them.`}</p></div>`;
+  attachHelp(root);
 }

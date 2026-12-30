@@ -1,41 +1,36 @@
-// Teaching layer: the role briefing, the first-match spotlight tour, tap-to-explain help, per-round tips, and the
-// "what stops what" lines on move cards. Wording lives in copy.ts.
+// Teaching layer: the briefing, the how-to-play sheet, tap-to-explain help, and the sentence that explains each round.
+// Wording lives in copy.ts.
 import { website as arena } from '../engine/arenas/website';
-import type { GameState, Role, RoundResult, Settings } from '../engine/types';
-import { BRIEFING, HELP } from './copy';
-import { art } from './topology';
+import { attackerOptions, filesTaken } from '../engine/engine';
+import type { GameState, Role, RoundResult, Settings, TracePart } from '../engine/types';
+import { BRIEFING, HELP, REAL, nameOf, type Slide } from './copy';
+import { art } from './scene';
 
-const SHORT: Record<string, string> = {
-  D1: 'IDS', D2: 'WAF', D3: 'Rate Limiting', D4: 'Encryption', D5: 'Firewall', D6: 'Training', D7: 'Threat Hunt', D8: 'Idle',
-  A1: 'Port Scan', A2: 'Packet Sniffing', A3: 'Brute Force', A4: 'SQL Injection', A5: 'DoS Flood', A6: 'Phishing',
-  A7: 'Lay Low', A8: 'Exfiltrate', A9: 'Persist',
-};
-const DEF_IDS = arena.defenders.map((d) => d.id);
-const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
+const lockOf = (a: string) => arena.attackers.find((x) => x.id === a)!.lock;
+/** Attacks a defence stops, from the rules data. */
+export const stops = (d: string) => arena.attackers.filter((a) => a.lock === d).map((a) => a.id);
 
-/** Defences that block an attack: payoff <= 0 in the matrix (spec s5 step 3). */
-export function stoppedBy(attack: string): string[] {
-  const row = arena.payoff.outside[attack] ?? arena.payoff.inside[attack];
-  return row ? DEF_IDS.filter((_, i) => row[i]! <= 0).map((d) => SHORT[d]!) : [];
+const ico = (id: string) => `<img src="${art(id)}" alt="">`;
+
+/** Every attack beside its lock: the whole matching rule in one picture. */
+export function lockTable(): string {
+  const row = (id: string, by: string[]) => `<div class="pair"><span class="a">${ico(id)}<b>${nameOf(id)}</b></span><i>is stopped by</i>${by.map((d) => `<span class="d">${ico(d)}<b>${nameOf(d)}</b></span>`).join('<i>or</i>')}</div>`;
+  const group = (label: string, phase: 'outside' | 'inside') =>
+    `<div><p class="step-label">${label}</p>${attackerOptions(arena, phase).filter((a) => a !== arena.layLow).map((a) => {
+      const l = lockOf(a);
+      return row(a, [...(l ? [l] : []), ...(phase === 'inside' ? [arena.hunt] : [])]);
+    }).join('')}</div>`;
+  return `<div class="pairs">${group('OUTSIDE', 'outside')}${group('INSIDE', 'inside')}</div>`;
 }
 
-/** Attacks a defence blocks, read from the same matrix. */
-export function stops(defense: string): string[] {
-  const i = DEF_IDS.indexOf(defense);
-  return Object.values(arena.payoff).flatMap((m) => Object.entries(m).filter(([a, row]) => a !== 'A7' && row[i]! <= 0).map(([a]) => SHORT[a]!));
-}
+const pips = (n: number, on: number, cls: string, ghost = 0) =>
+  `<span class="pips ${cls}">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : i < on + ghost ? 'ghost' : ''}"></i>`).join('')}</span>`;
 
-/** One line under each move card: the counter-play, so the player can reason instead of memorising. */
-export function moveNote(role: Role, id: string): string {
-  if (role === 'attacker') {
-    if (id === 'A7') return 'Cannot be blocked.';
-    const by = stoppedBy(id);
-    return by.length ? `Blocked by ${list(by)}.` : 'Nothing blocks it outright.';
-  }
-  if (id === 'D7') return 'Inside: throws the attacker out.';
-  if (id === 'D8') return 'Saves money.';
-  const s = stops(id);
-  return s.length ? `Blocks ${list(s)}.` : 'Blocks nothing outright.';
+function slideArt(kind: Slide['kind'], role: Role): string {
+  if (kind === 'goal') return `<div class="flow">${ico('thief-1')}<i>&rarr;</i>${['A6', 'A4', 'A3'].map(ico).join('')}<i>&rarr;</i>${ico('db')}</div>`;
+  if (kind === 'locks') return `<div class="flow pairrow">${[['A6', 'D6'], ['A4', 'D2'], ['A3', 'D3']].map(([a, d]) => `<span>${ico(a!)}<i>&times;</i>${ico(d!)}</span>`).join('')}</div>`;
+  if (kind === 'trace') return `<div class="flow col">${pips(12, 4, 'trace', 3)}<small>Phishing 1, monitored 2: trace goes from 4 to 7</small></div>`;
+  return `<div class="flow">${ico(role === 'attacker' ? 'thief-hide' : 'guard-1')}<i>${role === 'attacker' ? 'or' : '&rarr;'}</i>${ico(role === 'attacker' ? 'A9' : 'thief-fall')}</div>`;
 }
 
 /** Full-screen, one idea per slide; Enter or click moves on, Esc skips. */
@@ -49,27 +44,20 @@ export function briefing(root: HTMLElement, role: Role, done: () => void, back: 
   const next = root.querySelector<HTMLButtonElement>('#next')!;
   const show = () => {
     const s = slides[i]!;
-    card.innerHTML = `<div class="brief-icons">${s.icons.map((id) => `<img src="${art(id)}" alt="">`).join('')}</div>
-      <p class="step-label">${role.toUpperCase()} BRIEFING · ${i + 1} / ${slides.length}</p>
+    card.innerHTML = `${slideArt(s.kind, role)}<p class="step-label">${role.toUpperCase()} · ${i + 1} / ${slides.length}</p>
       <h2>${s.title}</h2>${s.lines.map((l, k) => `<p style="animation-delay:${180 + k * 260}ms">${l}</p>`).join('')}`;
     card.classList.remove('in');
     void card.offsetWidth;
     card.classList.add('in');
     root.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k <= i));
-    next.textContent = i === slides.length - 1 ? 'START MATCH' : 'NEXT';
+    next.textContent = i === slides.length - 1 ? 'START THE NIGHT' : 'NEXT';
   };
-  const finish = () => {
-    removeEventListener('keydown', key);
-    done();
-  };
-  const leave = () => {
-    removeEventListener('keydown', key);
-    back();
-  };
+  const finish = () => { removeEventListener('keydown', key); done(); };
+  const leave = () => { removeEventListener('keydown', key); back(); };
   const step = (d: number) => {
     if (i + d >= slides.length) return finish();
     if (i + d < 0) return leave();
-    i = Math.max(0, i + d);
+    i += d;
     show();
   };
   const key = (e: KeyboardEvent) => {
@@ -86,69 +74,27 @@ export function briefing(root: HTMLElement, role: Role, done: () => void, back: 
   show();
 }
 
-export interface TourStep { target: string; title: string; text: string }
-
-/** Spotlight tour: dims the page, rings one element, explains it, then the next. */
-export function tour(root: HTMLElement, steps: TourStep[], done = () => {}) {
-  const shade = document.createElement('div');
-  shade.className = 'tour';
-  shade.innerHTML = `<div class="tour-ring"></div><div class="tour-box"><p class="step-label"></p><h3></h3><p class="tour-text"></p>
-    <span class="menu-foot" style="margin:8px 0 0"><button class="btn" data-skip>SKIP TOUR</button><button class="btn primary" data-next>NEXT</button></span></div>`;
-  document.body.append(shade);
-  const ring = shade.querySelector<HTMLElement>('.tour-ring')!, box = shade.querySelector<HTMLElement>('.tour-box')!;
-  let i = 0;
-  const place = (): void => {
-    const s = steps[i]!;
-    const el = root.querySelector<HTMLElement>(s.target);
-    if (!el) return go();
-    el.scrollIntoView({ block: 'center' });
-    const r = el.getBoundingClientRect();
-    Object.assign(ring.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
-    box.querySelector('.step-label')!.textContent = `${i + 1} / ${steps.length}`;
-    box.querySelector('h3')!.textContent = s.title;
-    box.querySelector('.tour-text')!.textContent = s.text;
-    box.querySelector('[data-next]')!.textContent = i === steps.length - 1 ? 'GOT IT' : 'NEXT';
-    // below the target, else above it, else pinned to the bottom of the screen over a tall target
-    const h = box.offsetHeight;
-    box.style.top = `${r.bottom + 14 + h < innerHeight ? r.bottom + 14 : r.top - h - 14 > 8 ? r.top - h - 14 : innerHeight - h - 16}px`;
-    box.style.left = `${Math.min(Math.max(8, r.left), innerWidth - box.offsetWidth - 8)}px`;
-    box.classList.remove('in');
-    void box.offsetWidth;
-    box.classList.add('in');
-  };
-  const end = () => {
-    shade.remove();
-    removeEventListener('keydown', key);
-    removeEventListener('resize', place);
-    done();
-  };
-  const go = (): void => (++i >= steps.length ? end() : place());
-  const key = (e: KeyboardEvent) => {
-    if (!shade.isConnected) return end();
-    if (e.key === 'Enter') { e.preventDefault(); go(); }
-    if (e.key === 'Escape') end();
-  };
-  shade.querySelector('[data-next]')!.addEventListener('click', go);
-  shade.querySelector('[data-skip]')!.addEventListener('click', end);
-  addEventListener('keydown', key);
-  addEventListener('resize', place);
-  requestAnimationFrame(place);
+/** All the rules on one sheet, over the match. */
+export function rulesSheet(st: Settings) {
+  const d = document.createElement('dialog');
+  d.className = 'sheet win';
+  d.innerHTML = `<div class="bar"><span>how_to_play.txt</span><button class="btn" autofocus>CLOSE</button></div><div class="body">
+    <ol class="rules">
+      <li><b>Both sides choose in secret,</b> then both moves happen. There is no luck: the two moves decide everything.</li>
+      <li><b>The attacker wins</b> with ${st.files} files. <b>The defender wins</b> when trace reaches ${st.trace}, or at 6 AM.</li>
+      <li><b>Every attack has one lock.</b> If the defender chose it, the attack is stopped.</li>
+      <li><b>Trace</b> is the number on the card, +${arena.stoppedTrace} if stopped, +${arena.watchedTrace} if monitored. Lay Low takes 3 off.</li>
+      <li><b>The attacker sees</b> each defence after the round. <b>The defender sees</b> only what it stops, watches or is flooded by.</li>
+    </ol>
+    ${lockTable()}
+    <p class="step-label">WHAT THESE ARE IN REAL LIFE</p>
+    <dl class="real">${Object.entries(REAL).map(([id, t]) => `<div>${ico(id)}<dt>${nameOf(id)}</dt><dd>${t}</dd></div>`).join('')}</dl>
+    <button class="btn primary">BACK TO THE GAME</button></div>`;
+  document.body.append(d);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { if (e.target === d || (e.target as Element).closest('.btn')) d.close(); });
+  d.showModal();
 }
-
-export const TOUR: Record<Role, TourStep[]> = {
-  attacker: [
-    { target: '.topo', title: 'The network', text: 'You are on the left, outside. The website, its database and the staff sit inside the dashed line. Your attacks travel along the wires.' },
-    { target: '#hud', title: 'Your status', text: 'Position, Compromise, Risk and Knowledge. Tap any ? to see what it means.' },
-    { target: '#actions', title: 'Your moves', text: 'Pick one each round. Each card says what it does and what blocks it. Phishing, SQL Injection or Brute Force can get you inside.' },
-    { target: '#report', title: 'What happened', text: 'After each round this tells you what landed, what changed and why, plus a tip.' },
-  ],
-  defender: [
-    { target: '.topo', title: 'Your network', text: 'The attacker is on the left. You guard everything inside the dashed line. You only see their attacks when IDS is running.' },
-    { target: '#hud', title: 'Your status', text: 'Budget, Compromise and Suspicion. Tap any ? to see what it means.' },
-    { target: '#actions', title: 'Your defences', text: 'Pick one each round. Each card says what it blocks and what it costs. Budget never refills.' },
-    { target: '#report', title: 'What happened', text: 'After each round this tells you what you saw, what changed, and a suggestion for next round.' },
-  ],
-};
 
 /** Tap a "?" to get a callout box next to it; tap anywhere else to close. */
 export function attachHelp(root: HTMLElement) {
@@ -159,49 +105,73 @@ export function attachHelp(root: HTMLElement) {
   root.addEventListener('click', (e) => {
     const q = (e.target as Element).closest<HTMLElement>('[data-help]');
     if (!q) return void (pop.hidden = true);
-    e.stopPropagation();
-    pop.innerHTML = `<b>${q.dataset.help}</b><br>${HELP[q.dataset.help!] ?? ''}`;
+    pop.innerHTML = HELP[q.dataset.help!] ?? '';
     pop.hidden = false;
     const r = q.getBoundingClientRect();
     pop.style.top = `${r.bottom + scrollY + 8}px`;
-    pop.style.left = `${Math.min(r.left + scrollX - 12, scrollX + innerWidth - pop.offsetWidth - 12)}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left + scrollX - 12, scrollX + innerWidth - pop.offsetWidth - 12))}px`;
   });
 }
 
-/** One suggestion after each round. Repeated mistakes get named; a single miss does not. */
-export function tip(role: Role, st: Settings, state: GameState, history: RoundResult[], belief: number): string {
-  const r = history[history.length - 1]!;
-  const prev = history[history.length - 2];
-  if (role === 'attacker') {
-    if (state.risk >= st.threshold - 8) return `Risk is close to the trace line (${st.threshold}). Lay Low cools it by 10.`;
-    if (r.blocked && prev?.blocked && prev.attack === r.attack) return `${SHORT[r.attack]} was blocked twice in a row. They may be expecting it: switch.`;
-    if (state.phase === 'outside' && state.knowledge < 2) return 'Port Scan raises Knowledge, which makes SQL Injection and Brute Force more likely to get you in.';
-    if (state.phase === 'outside') return 'Try to break in: Phishing, SQL Injection or Brute Force.';
-    if (!state.backdoor) return 'You are inside. Persist plants a backdoor, so one Threat Hunt cannot throw you out.';
-    if (r.attack === 'A8' && r.compromiseDelta > 0 && r.compromiseDelta <= 15 && state.knowledge < 3)
-      return 'Small haul. Each point of Knowledge adds +5 to every Exfiltrate: Packet Sniffing raises it from inside.';
-    return 'Exfiltrate to raise Compromise. Mix in Lay Low so they cannot time a hunt.';
-  }
-  if (state.budget <= 2) return 'Budget is almost gone. Idle is free: save the rest for when you see something.';
-  if (r.attackSeen && r.phaseBefore === 'inside' && r.attack !== 'A7') return 'They are inside. Threat Hunt can throw them out.';
-  if (r.attackSeen && r.attack === 'A7') return 'IDS caught them laying low: they are cooling their Risk down. A cheap round for you.';
-  if (r.attackSeen) {
-    const by = stoppedBy(r.attack).filter((d) => d !== 'IDS' && d !== 'Idle');
-    if (by.length) return `They tried ${SHORT[r.attack]}. ${list(by)} blocks it.`;
-  }
-  if (r.compromiseDelta > 0) return 'Compromise went up: data is leaving, so they are inside. Threat Hunt, or Encryption to slow the theft.';
-  if (belief > 0.5) return 'Suspicion is high. A Threat Hunt now could catch them inside.';
-  return 'No clues this round. IDS shows you their next move and makes them louder.';
+const CAUSE: Record<TracePart['why'], (r: RoundResult) => string> = {
+  move: (r) => nameOf(r.attack), stopped: () => 'stopped', watched: () => 'monitored', cooled: () => 'trail cooled',
+};
+/** The trace change as named parts: "+2 SQL Injection" "+1 stopped". */
+export const causes = (r: RoundResult) => r.traceParts.map((p) => ({ n: p.n, why: CAUSE[p.why](r) }));
+
+export interface Verdict { stamp: string; tone: 'hit' | 'good' | 'quiet'; text: string }
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** What happened and why, in one or two sentences, from the attacker's chair. */
+export function attackerVerdict(r: RoundResult, after: GameState): Verdict {
+  const a = nameOf(r.attack), d = nameOf(r.defense), id = r.attack;
+  if (r.hunt === 'evicted') return { stamp: 'THROWN OUT', tone: 'good', text: `They hunted while you were moving. ${a} never happened, and you are back on the street.` };
+  if (r.stopped) return { stamp: 'STOPPED', tone: 'good', text: `${d} is the lock for ${a}.` };
+  const gain = [
+    r.entered ? 'you are inside' : '', r.filesDelta ? `you took ${plural(r.filesDelta, 'file')}` : '', r.intelDelta ? `you gained ${r.intelDelta} intel` : '',
+    r.drained ? `they lost ${r.drained} budget` : '', id === 'A9' && after.backdoor ? 'the next hunt will find it instead of you' : '',
+  ].filter(Boolean).join(' and ');
+  if (r.hunt === 'backdoor-burned') return { stamp: 'CLOSE', tone: 'hit', text: `They hunted and found your backdoor instead of you. It is gone, but ${gain || 'you are still inside'}.` };
+  if (r.stopped === null) return { stamp: 'HIDDEN', tone: 'quiet', text: r.hunt && r.phaseBefore === 'inside' ? 'They hunted and walked right past you.' : `You kept still. They played ${d}.` };
+  const why = r.defense === arena.save ? 'They were saving up' : r.defense === 'D1' ? 'They were only watching' : r.defense === arena.hunt ? 'They hunted an empty building' : `They chose ${d}, which does not stop ${a}`;
+  return { stamp: r.entered ? 'YOU ARE IN' : 'IT WORKED', tone: 'hit', text: `${why}${gain ? `: ${gain}` : id === 'A5' ? ', and there was no budget left to drain' : id === 'A1' || id === 'A2' ? ', but you already know all there is to know' : ''}.` };
 }
 
-/** The round that decided the match, in one sentence, for the end screen. */
-export function turningPoint(role: Role, st: Settings, history: RoundResult[], reason: string): string {
-  const breach = history.find((r) => r.breached);
-  if (reason === 'caught') {
-    const cross = history.find((r) => r.caughtChance > 0);
-    return cross ? `Round ${cross.round}: ${SHORT[cross.attack]} pushed Risk past the trace line (${st.threshold}). From then on every round was a roll to get caught.` : '';
+/** The same round from the defender's chair, using only what the defender saw. */
+export function defenderVerdict(r: RoundResult, fits: string[]): Verdict {
+  const d = nameOf(r.defense), a = nameOf(r.attack);
+  if (r.hunt === 'evicted') return { stamp: 'THROWN OUT', tone: 'good', text: `You caught them inside, in the middle of ${a}. They are back on the street.` };
+  if (r.stopped) return { stamp: 'STOPPED', tone: 'good', text: `${a} ran into ${d}.` };
+  if (r.hunt === 'backdoor-burned') return { stamp: 'BACKDOOR FOUND', tone: 'hit', text: `You burned their backdoor, but not them. They are inside${r.filesDelta ? ` and took ${plural(r.filesDelta, 'file')}` : ''}.` };
+  if (r.attackSeen && r.defense === 'D1') {
+    if (r.stopped === null) return { stamp: 'SEEN', tone: 'quiet', text: `They are ${r.phaseBefore}, lying low.` };
+    return { stamp: 'SEEN', tone: r.entered || r.filesDelta ? 'hit' : 'quiet', text: `${a}${r.entered ? ': they are inside now' : r.phaseBefore === 'inside' ? ', from inside' : ', from the street'}${r.filesDelta ? `, and ${plural(r.filesDelta, 'file')} gone` : ''}.` };
   }
-  if (reason === 'breach') return breach ? `Round ${breach.round}: ${SHORT[breach.attack]} got the attacker inside${role === 'defender' ? ', and you were not told' : ''}.` : '';
-  if (!breach) return role === 'attacker' ? 'You never got inside. Every way in was blocked or failed its roll.' : 'The attacker never got inside.';
-  return `Round ${breach.round}: the attacker got in with ${SHORT[breach.attack]}, but could not steal enough in time.`;
+  if (r.drained) return { stamp: 'FLOODED', tone: 'hit', text: `A DoS Flood cost you ${r.drained} budget. They are on the street.` };
+  const hunt = r.hunt ? 'Your hunt found nothing: they are outside, or lying low. ' : '';
+  if (r.filesDelta) return { stamp: `${plural(r.filesDelta, 'FILE').toUpperCase()} GONE`, tone: 'hit', text: `${hunt}${fits.length === 1 ? `That was ${nameOf(fits[0]!)}. ` : ''}They are inside.` };
+  if (r.traceDelta <= 0) return { stamp: 'QUIET', tone: 'quiet', text: `${hunt}No new trace: they are lying low.` };
+  if (fits.length === 1) {
+    const inside = arena.attackers.find((x) => x.id === fits[0])!;
+    return { stamp: 'WORKED IT OUT', tone: inside.enter ? 'hit' : 'quiet', text: `${hunt}You did not see it, but only ${nameOf(fits[0]!)} fits a trace of +${r.traceDelta} here${inside.enter ? ': they are inside now' : ''}.` };
+  }
+  return { stamp: 'SOMETHING MOVED', tone: 'quiet', text: `${hunt}Trace rose by ${r.traceDelta} and ${d} did not stop it. It could be:` };
+}
+
+/** What choosing this card can lead to, before you commit to it. */
+export function preview(role: Role, id: string, s: GameState, st: Settings): string {
+  if (role === 'defender') {
+    const d = arena.defenders.find((x) => x.id === id)!;
+    const left = Math.min(arena.budgetMax, s.budget - d.cost + arena.income);
+    const what = d.kind === 'lock' ? `Stops ${stops(id).map(nameOf).join(' and ')}, nothing else.`
+      : d.kind === 'watch' ? 'Stops nothing. You see the move and where they are.'
+        : d.kind === 'hunt' ? 'Only works if they are inside and moving.' : 'Stops nothing.';
+    return `<b>${d.name}.</b> ${what} Budget next round: ${left}.`;
+  }
+  const a = arena.attackers.find((x) => x.id === id)!;
+  if (id === arena.layLow) return `<b>Lay Low.</b> Trace ${s.trace} &rarr; ${Math.max(0, s.trace + a.trace)}. Nothing can stop it.`;
+  const t = (n: number) => `${Math.min(st.trace, s.trace + n)}${s.trace + n >= st.trace ? ' (caught)' : ''}`;
+  const files = filesTaken(a, s.intel);
+  const stop = [...(a.lock ? [nameOf(a.lock)] : []), ...(s.phase === 'inside' ? [`${nameOf(arena.hunt)}${s.backdoor ? ' (finds your backdoor first)' : ''}`] : [])].join(' or ');
+  return `<b>${a.name}.</b> Works: ${files ? `files ${s.files} &rarr; ${Math.min(st.files, s.files + files)}, ` : ''}trace ${s.trace} &rarr; ${t(a.trace)}. Stopped by ${stop}: trace ${t(a.trace + arena.stoppedTrace)}. Monitored: ${t(a.trace + arena.watchedTrace)}.`;
 }
